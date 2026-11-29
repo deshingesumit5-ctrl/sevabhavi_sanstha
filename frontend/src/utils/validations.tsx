@@ -552,7 +552,7 @@ export const validateDonationForm = (
   if (!step || step === 2) {
     if (!formData.donationPurposeId) {
       setFieldError('donationPurposeId', 'कृपया निधीचा उद्देश निवडा', 2);
-    } else if (formData.donationPurposeId === 'other') {
+    } else if (formData.donationPurposeId === 'other' || formData.donationPurposeCode === 'OTHER') {
       if (!formData.customPurpose || !formData.customPurpose.trim()) {
         setFieldError('customPurpose', 'ही माहिती भरणे आवश्यक आहे', 2);
       }

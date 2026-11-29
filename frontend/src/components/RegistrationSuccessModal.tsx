@@ -5,14 +5,20 @@ interface RegistrationSuccessModalProps {
   isOpen: boolean;
   onClose: () => void;
   registrationNumber?: string;
+  numberLabel?: string;
   title?: string;
+  message?: string;
+  buttonText?: string;
 }
 
 export const RegistrationSuccessModal: React.FC<RegistrationSuccessModalProps> = ({
   isOpen,
   onClose,
   registrationNumber,
+  numberLabel = 'नोंदणी क्रमांक:',
   title = 'नोंदणी यशस्वीरित्या सादर झाली!',
+  message = 'Your registration has been submitted successfully. Your application will be reviewed and approved within 48 hours. For any further information or assistance, please contact us on the provided contact number.',
+  buttonText = 'ठीक आहे / अर्ज व पावती पहा (OK)',
 }) => {
   if (!isOpen) return null;
 
@@ -53,14 +59,14 @@ export const RegistrationSuccessModal: React.FC<RegistrationSuccessModalProps> =
             </h3>
             {registrationNumber && (
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-saffron/30 text-xs font-bold text-saffron-dark">
-                <span>नोंदणी क्रमांक:</span>
+                <span>{numberLabel}</span>
                 <span className="font-mono">{registrationNumber}</span>
               </div>
             )}
           </div>
 
           <p className="text-sm text-charcoal/85 leading-relaxed font-medium bg-cream/60 border border-saffron/20 rounded-2xl p-4">
-            Your registration has been submitted successfully. Your application will be reviewed and approved within 48 hours. For any further information or assistance, please contact us on the provided contact number.
+            {message}
           </p>
 
           {/* Organization Contact Numbers */}
@@ -80,7 +86,7 @@ export const RegistrationSuccessModal: React.FC<RegistrationSuccessModalProps> =
             onClick={onClose}
             className="w-full py-3 rounded-xl bg-saffron hover:bg-saffron-dark text-white font-bold text-sm shadow-md shadow-saffron/20 transition-all active:scale-[0.98] cursor-pointer"
           >
-            ठीक आहे / अर्ज व पावती पहा (OK)
+            {buttonText}
           </button>
         </div>
       </div>

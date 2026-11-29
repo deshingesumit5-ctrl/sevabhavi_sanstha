@@ -27,6 +27,21 @@ const convertDigitsToMarathi = (str: string | number): string => {
   return String(str).replace(/[0-9]/g, (w) => marathiDigits[parseInt(w, 10)]);
 };
 
+const DONATION_FILTER_TYPES = [
+  { code: 'GENERAL', label: 'सर्वसाधारण निधी / समाजोपयोगी कार्य' },
+  { code: 'EDUCATION', label: 'शिक्षण सहाय्य व शिष्यवृत्ती' },
+  { code: 'MEDICAL', label: 'वैद्यकीय मदत व आरोग्य शिबीर' },
+  { code: 'DISASTER', label: 'आपत्ती व्यवस्थापन व मदत निधी' },
+  { code: 'CULTURAL', label: 'सांस्कृतिक व सामाजिक कार्यक्रम' },
+  { code: 'OTHER', label: 'इतर देणगी उद्देश (Other)' },
+];
+
+const normalizeDonationPurposeCode = (code?: string | null): string => {
+  const c = (code || '').trim().toUpperCase();
+  if (c === 'GENERAL_FUND') return 'GENERAL';
+  return c;
+};
+
 export const AdminPaymentsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'plans' | 'qr' | 'list'>('list');
 
@@ -51,6 +66,7 @@ export const AdminPaymentsPage: React.FC = () => {
   const [payments, setPayments] = useState<PaymentData[]>(initialCached || []);
   const [loading, setLoading] = useState<boolean>(!initialCached);
   const [paymentCategoryTab, setPaymentCategoryTab] = useState<'marriage' | 'member' | 'shibir' | 'donation'>('marriage');
+  const [donationPurposeFilter, setDonationPurposeFilter] = useState<string>('ALL');
   const [showFilters, setShowFilters] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState<string>('सर्व');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -103,10 +119,32 @@ export const AdminPaymentsPage: React.FC = () => {
         let name = p.memberName;
         let mobile = p.memberMobile;
         let screenshotUrl = p.screenshotUrl;
+        let donationPurposeId = p.donationPurposeId;
+        let donationPurposeCode = p.donationPurposeCode;
+        let donationPurposeNameMr = p.donationPurposeNameMr;
+        let donationCustomPurpose = p.donationCustomPurpose;
         const regType = (p.registrationType || '').toUpperCase();
         const regId = p.registrationId || p.memberId;
 
-        if (!name || name.startsWith('सदस्य #')) {
+        if (regType === 'DONATION' || (p.membershipType || '').toLowerCase().includes('donation')) {
+          const foundDon = allDon.find(d => d.id === regId);
+          if (foundDon) {
+            if (!name || name.startsWith('सदस्य #')) name = foundDon.fullName;
+            if (!mobile) mobile = foundDon.mobile;
+            if (foundDon.donationPurpose) {
+              donationPurposeId = donationPurposeId ?? foundDon.donationPurpose.id;
+              donationPurposeCode = donationPurposeCode || foundDon.donationPurpose.code;
+              donationPurposeNameMr = donationPurposeNameMr || foundDon.donationPurpose.nameMr;
+            }
+            if (!donationCustomPurpose && foundDon.message && foundDon.message.startsWith('उद्देश:')) {
+              const nl = foundDon.message.indexOf('\n');
+              const extracted = (nl >= 0 ? foundDon.message.slice(0, nl) : foundDon.message)
+                .replace(/^उद्देश:\s*/, '')
+                .trim();
+              if (extracted) donationCustomPurpose = extracted;
+            }
+          }
+        } else if (!name || name.startsWith('सदस्य #')) {
           if (regType === 'MARRIAGE' || (p.membershipType || '').toLowerCase().includes('marriage')) {
             const found = allMar.find(m => m.id === regId);
             if (found) {
@@ -121,12 +159,6 @@ export const AdminPaymentsPage: React.FC = () => {
               if (!screenshotUrl && found.screenshotUrl) {
                 screenshotUrl = found.screenshotUrl;
               }
-            }
-          } else if (regType === 'DONATION' || (p.membershipType || '').toLowerCase().includes('donation')) {
-            const found = allDon.find(d => d.id === regId);
-            if (found) {
-              name = found.fullName;
-              mobile = found.mobile;
             }
           } else {
             const found = allMem.find(m => m.id === regId);
@@ -145,6 +177,10 @@ export const AdminPaymentsPage: React.FC = () => {
         return {
           ...p,
           screenshotUrl,
+          donationPurposeId,
+          donationPurposeCode,
+          donationPurposeNameMr,
+          donationCustomPurpose,
           memberName: name || 'अर्जदार #' + (regId || p.id),
           memberMobile: mobile || p.memberMobile || '-',
         };
@@ -293,16 +329,29 @@ export const AdminPaymentsPage: React.FC = () => {
 
   // Filter Payments
   const filteredPayments = sectionFilteredPayments.filter((p) => {
+    // Donation Type Filter (when Donation tab is active)
+    if (paymentCategoryTab === 'donation' && donationPurposeFilter !== 'ALL') {
+      const code = normalizeDonationPurposeCode(p.donationPurposeCode);
+      const selectedMeta = DONATION_FILTER_TYPES.find(t => t.code === donationPurposeFilter);
+      const codeMatches = code === donationPurposeFilter;
+      const nameMatches = selectedMeta && p.donationPurposeNameMr === selectedMeta.label;
+      if (!codeMatches && !nameMatches) {
+        return false;
+      }
+    }
     // Status Filter
     if (statusFilter !== 'सर्व' && p.status !== statusFilter) {
       return false;
     }
-    // Search Query (Name or Txn ID)
+    // Search Query (Name, Mobile, Txn ID, or Donation Purpose)
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const nameMatch = p.memberName ? p.memberName.toLowerCase().includes(q) : false;
+      const mobileMatch = p.memberMobile ? p.memberMobile.toLowerCase().includes(q) : false;
       const txnMatch = p.upiTxnId ? p.upiTxnId.toLowerCase().includes(q) : false;
-      if (!nameMatch && !txnMatch) return false;
+      const purposeMatch = p.donationPurposeNameMr ? p.donationPurposeNameMr.toLowerCase().includes(q) : false;
+      const customPurposeMatch = p.donationCustomPurpose ? p.donationCustomPurpose.toLowerCase().includes(q) : false;
+      if (!nameMatch && !mobileMatch && !txnMatch && !purposeMatch && !customPurposeMatch) return false;
     }
     // Date Range Filter
     if (fromDate) {
@@ -318,6 +367,14 @@ export const AdminPaymentsPage: React.FC = () => {
     return true;
   });
 
+  const getDonationPurposeCount = (code: string) => {
+    const selectedMeta = DONATION_FILTER_TYPES.find(t => t.code === code);
+    return sectionFilteredPayments.filter((p) => {
+      const pCode = normalizeDonationPurposeCode(p.donationPurposeCode);
+      return pCode === code || (selectedMeta && p.donationPurposeNameMr === selectedMeta.label);
+    }).length;
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'पडताळलेले':
@@ -329,11 +386,44 @@ export const AdminPaymentsPage: React.FC = () => {
     }
   };
 
-  const getMembershipTypeBadge = (type: string) => (
-    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${type === 'lifetime' ? 'bg-amber-100 text-amber-900 border border-amber-300/40' : 'bg-saffron/10 text-saffron-dark'}`}>
-      {type === 'lifetime' ? 'आजीवन' : 'वार्षिक'}
-    </span>
-  );
+  const getMembershipTypeBadge = (p: PaymentData) => {
+    const regType = (p.registrationType || '').toUpperCase();
+    const memType = (p.membershipType || '').toLowerCase();
+
+    if (regType === 'DONATION' || memType.includes('donation')) {
+      return (
+        <div className="flex flex-col gap-1">
+          <span className="px-3 py-1 rounded-lg md:rounded-full text-[11px] font-bold bg-saffron/10 text-saffron-dark border border-saffron/25 inline-block w-fit md:whitespace-nowrap leading-snug">
+            {p.donationPurposeNameMr || 'देणगी'}
+          </span>
+          {p.donationCustomPurpose && (
+            <span className="text-[11px] text-charcoal/75 font-semibold leading-snug">
+              ({p.donationCustomPurpose})
+            </span>
+          )}
+        </div>
+      );
+    }
+    if (regType === 'MARRIAGE' || memType.includes('marriage')) {
+      return (
+        <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-saffron/10 text-saffron-dark border border-saffron/20 inline-block whitespace-nowrap">
+          विवाह नोंदणी
+        </span>
+      );
+    }
+    if (regType === 'SHIBIR' || memType.includes('shibir')) {
+      return (
+        <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-saffron/10 text-saffron-dark border border-saffron/20 inline-block whitespace-nowrap">
+          शिबीर नोंदणी
+        </span>
+      );
+    }
+    return (
+      <span className={`px-3 py-1 rounded-full text-[11px] font-bold inline-block whitespace-nowrap ${p.membershipType === 'lifetime' ? 'bg-amber-100 text-amber-900 border border-amber-300/40' : 'bg-saffron/10 text-saffron-dark border border-saffron/20'}`}>
+        {p.membershipType === 'lifetime' ? 'आजीवन' : 'वार्षिक'}
+      </span>
+    );
+  };
 
   const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return '-';
@@ -794,19 +884,109 @@ export const AdminPaymentsPage: React.FC = () => {
                   />
                 </div>
 
-                {(searchQuery || statusFilter !== 'सर्व' || fromDate || toDate) && (
+                {(searchQuery || statusFilter !== 'सर्व' || fromDate || toDate || donationPurposeFilter !== 'ALL') && (
                   <button
                     onClick={() => {
                       setSearchQuery('');
                       setStatusFilter('सर्व');
                       setFromDate('');
                       setToDate('');
+                      setDonationPurposeFilter('ALL');
                     }}
                     className="text-[11px] font-bold text-red-600 hover:underline px-2"
                   >
                     फिल्टर हटवा
                   </button>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* Donation Category Filter Pills & Search Bar (Visible in Donation Tab) */}
+          {paymentCategoryTab === 'donation' && (
+            <div className="bg-amber-50/40 p-4 rounded-card border border-saffron/20 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="relative flex-1">
+                  <Search size={16} className="absolute left-3.5 top-2.5 text-saffron-dark/60" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="देणगीदाराचे नाव, मोबाईल, ट्रान्झॅक्शन आयडी किंवा देणगी प्रकाराने शोधा..."
+                    className="w-full pl-9 pr-8 py-2 bg-white rounded-xl border border-saffron/25 focus:border-saffron text-xs outline-none font-semibold"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2.5 top-2 text-charcoal/40 hover:text-charcoal"
+                      title="शोध साफ करा"
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+
+                {(searchQuery || donationPurposeFilter !== 'ALL') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setDonationPurposeFilter('ALL');
+                    }}
+                    className="text-xs font-bold text-saffron-dark hover:underline shrink-0 self-start sm:self-center"
+                  >
+                    सर्व देणगी पहा
+                  </button>
+                )}
+              </div>
+
+              {/* 6 Donation Type Filter Buttons */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDonationPurposeFilter('ALL')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    donationPurposeFilter === 'ALL'
+                      ? 'bg-saffron text-white shadow-xs'
+                      : 'bg-white text-charcoal/80 border border-saffron/20 hover:bg-saffron/10 hover:text-saffron-dark'
+                  }`}
+                >
+                  <span>सर्व प्रकार</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                      donationPurposeFilter === 'ALL' ? 'bg-white/25 text-white' : 'bg-saffron/10 text-saffron-dark'
+                    }`}
+                  >
+                    {donationPaymentsCount}
+                  </span>
+                </button>
+
+                {DONATION_FILTER_TYPES.map((type) => {
+                  const count = getDonationPurposeCount(type.code);
+                  const isActive = donationPurposeFilter === type.code;
+                  return (
+                    <button
+                      key={type.code}
+                      type="button"
+                      onClick={() => setDonationPurposeFilter(type.code)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-saffron text-white shadow-xs'
+                          : 'bg-white text-charcoal/80 border border-saffron/20 hover:bg-saffron/10 hover:text-saffron-dark'
+                      }`}
+                    >
+                      <span>{type.label}</span>
+                      <span
+                        className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                          isActive ? 'bg-white/25 text-white' : 'bg-saffron/10 text-saffron-dark'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -839,7 +1019,7 @@ export const AdminPaymentsPage: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      {getMembershipTypeBadge(p.membershipType)}
+                      {getMembershipTypeBadge(p)}
                       <span className="font-extrabold text-saffron-dark font-mono">₹{p.amount}</span>
                       <span className="text-charcoal/50">· {formatDate(p.paymentDate)}</span>
                       {p.paymentMode && <span className="text-charcoal/60 font-semibold">· {p.paymentMode}</span>}
@@ -909,17 +1089,17 @@ export const AdminPaymentsPage: React.FC = () => {
                 <table className="w-full text-xs text-left">
                   <thead>
                     <tr className="bg-gradient-to-r from-amber-100 via-amber-50 to-orange-100/80 border-b-2 border-saffron/30">
-                      <th className="p-3.5 text-amber-950 font-bold text-center w-14" style={{ fontFamily: "'Baloo 2', sans-serif" }}>अ. क्र.</th>
-                      <th className="p-3.5 text-amber-950 font-bold" style={{ fontFamily: "'Baloo 2', sans-serif" }}>नाव</th>
-                      <th className="p-3.5 text-amber-950 font-bold" style={{ fontFamily: "'Baloo 2', sans-serif" }}>मोबाईल</th>
-                      <th className="p-3.5 text-amber-950 font-bold" style={{ fontFamily: "'Baloo 2', sans-serif" }}>प्रकार</th>
-                      <th className="p-3.5 text-amber-950 font-bold" style={{ fontFamily: "'Baloo 2', sans-serif" }}>रक्कम</th>
-                      <th className="p-3.5 text-amber-950 font-bold" style={{ fontFamily: "'Baloo 2', sans-serif" }}>तारीख</th>
-                      <th className="p-3.5 text-amber-950 font-bold" style={{ fontFamily: "'Baloo 2', sans-serif" }}>माध्यम</th>
-                      <th className="p-3.5 text-amber-950 font-bold" style={{ fontFamily: "'Baloo 2', sans-serif" }}>ट्रान्झॅक्शन आयडी</th>
-                      <th className="p-3.5 text-amber-950 font-bold" style={{ fontFamily: "'Baloo 2', sans-serif" }}>स्थिती</th>
-                      <th className="p-3.5 text-amber-950 font-bold text-center" style={{ fontFamily: "'Baloo 2', sans-serif" }}>स्क्रीनशॉट</th>
-                      <th className="p-3.5 text-amber-950 font-bold" style={{ fontFamily: "'Baloo 2', sans-serif" }}>कृती</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold text-center w-12 whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>अ. क्र.</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>नाव</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>मोबाईल</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>प्रकार</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>रक्कम</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>तारीख</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>माध्यम</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>ट्रान्झॅक्शन आयडी</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>स्थिती</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold text-center whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>स्क्रीनशॉट</th>
+                      <th className="px-2.5 py-3 text-amber-950 font-bold whitespace-nowrap" style={{ fontFamily: "'Baloo 2', sans-serif" }}>कृती</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-amber-100/80">
@@ -927,34 +1107,34 @@ export const AdminPaymentsPage: React.FC = () => {
                       <tr key={p.id} className="hover:bg-cream/30 transition-colors font-medium text-charcoal">
 
                         {/* Marathi S.No */}
-                        <td className="p-3.5 font-bold text-center text-charcoal/70">{convertDigitsToMarathi(index + 1)}</td>
+                        <td className="px-2.5 py-3 font-bold text-center text-charcoal/70">{convertDigitsToMarathi(index + 1)}</td>
 
                         {/* Name */}
-                        <td className="p-3.5 font-normal text-charcoal">{p.memberName || 'सदस्य #' + p.memberId}</td>
+                        <td className="px-2.5 py-3 font-normal text-charcoal whitespace-nowrap">{p.memberName || 'सदस्य #' + p.memberId}</td>
 
                         {/* Mobile */}
-                        <td className="p-3.5">{p.memberMobile || '-'}</td>
+                        <td className="px-2.5 py-3 whitespace-nowrap">{p.memberMobile || '-'}</td>
 
                         {/* Type Badge */}
-                        <td className="p-3.5">{getMembershipTypeBadge(p.membershipType)}</td>
+                        <td className="px-2.5 py-3">{getMembershipTypeBadge(p)}</td>
 
                         {/* Amount */}
-                        <td className="p-3.5 font-bold font-mono text-saffron-dark">₹{p.amount}</td>
+                        <td className="px-2.5 py-3 font-bold font-mono text-saffron-dark whitespace-nowrap">₹{p.amount}</td>
 
                         {/* Date */}
-                        <td className="p-3.5">{formatDate(p.paymentDate)}</td>
+                        <td className="px-2.5 py-3 whitespace-nowrap">{formatDate(p.paymentDate)}</td>
 
                         {/* Mode */}
-                        <td className="p-3.5 font-bold text-charcoal/80">{p.paymentMode || '-'}</td>
+                        <td className="px-2.5 py-3 font-bold text-charcoal/80 whitespace-nowrap">{p.paymentMode || '-'}</td>
 
                         {/* Txn ID */}
-                        <td className="p-3.5 font-mono select-all">{p.upiTxnId || '-'}</td>
+                        <td className="px-2.5 py-3 font-mono text-[11px] max-w-[155px] break-all select-all">{p.upiTxnId || '-'}</td>
 
                         {/* Status Badge */}
-                        <td className="p-3.5 whitespace-nowrap">{getStatusBadge(p.status)}</td>
+                        <td className="px-2.5 py-3 whitespace-nowrap">{getStatusBadge(p.status)}</td>
 
                         {/* Screenshot */}
-                        <td className="p-3.5 text-center">
+                        <td className="px-2.5 py-3 text-center">
                           {p.screenshotUrl ? (
                             <button
                               type="button"
@@ -982,7 +1162,7 @@ export const AdminPaymentsPage: React.FC = () => {
                         </td>
 
                         {/* Actions */}
-                        <td className="p-3.5">
+                        <td className="px-2.5 py-3">
                           <div className="flex items-center gap-1.5">
                             {p.status !== 'पडताळलेले' && (
                               <button

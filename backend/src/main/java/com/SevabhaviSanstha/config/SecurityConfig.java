@@ -154,7 +154,7 @@ public class SecurityConfig {
                         // 12. Donation Registrations & Lookups (Public POST/GET
                         // Lookups/Drafts/Receipts, Admin GET/PUT)
                         .requestMatchers(HttpMethod.GET, "/api/donation-types").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/donation-purposes").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/donation-purposes", "/api/donation-purposes/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/donation-registration", "/api/donation-registration/**")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/donation-registration/receipt/**",

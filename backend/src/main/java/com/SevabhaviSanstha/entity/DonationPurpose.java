@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.Data;
 import org.hibernate.annotations.Nationalized;
 
+import java.math.BigDecimal;
+
 @Entity
 @Table(name = "donation_purposes")
 @Data
@@ -26,6 +28,9 @@ public class DonationPurpose {
     @Nationalized
     @Column(name = "description_mr", length = 500, columnDefinition = "NVARCHAR(500)")
     private String descriptionMr;
+
+    @Column(name = "target_amount", precision = 18, scale = 2)
+    private BigDecimal targetAmount = new BigDecimal("1000000.00");
 
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;

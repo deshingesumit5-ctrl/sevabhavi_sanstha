@@ -1,5 +1,6 @@
 package com.SevabhaviSanstha.service_impl;
 
+import com.SevabhaviSanstha.dto.DonationPurposeSummaryDTO;
 import com.SevabhaviSanstha.dto.DonationRequestDTO;
 import com.SevabhaviSanstha.dto.PaymentVerificationRequest;
 import com.SevabhaviSanstha.entity.DonationPurpose;
@@ -75,6 +76,43 @@ public class DonationRegistrationServiceImpl implements DonationRegistrationServ
     @Override
     public List<DonationPurpose> getAllDonationPurposes() {
         return donationPurposeRepository.findByIsActiveTrue();
+    }
+
+    @Override
+    public List<DonationPurposeSummaryDTO> getDonationPurposeSummaries() {
+        List<DonationPurpose> purposes = donationPurposeRepository.findByIsActiveTrue();
+        List<Object[]> rawStats = donationRegistrationRepository.getCollectedStatsByPurpose();
+
+        java.util.Map<Integer, BigDecimal> sumByPurpose = new java.util.HashMap<>();
+        java.util.Map<Integer, Long> countByPurpose = new java.util.HashMap<>();
+        for (Object[] row : rawStats) {
+            if (row[0] instanceof Number) {
+                Integer pId = ((Number) row[0]).intValue();
+                BigDecimal sum = row[1] instanceof BigDecimal ? (BigDecimal) row[1] : new BigDecimal(row[1].toString());
+                Long count = row[2] instanceof Number ? ((Number) row[2]).longValue() : 0L;
+                sumByPurpose.put(pId, sum);
+                countByPurpose.put(pId, count);
+            }
+        }
+
+        BigDecimal defaultTarget = new BigDecimal("1000000.00");
+        List<DonationPurposeSummaryDTO> summaries = new java.util.ArrayList<>();
+        for (DonationPurpose p : purposes) {
+            DonationPurposeSummaryDTO dto = new DonationPurposeSummaryDTO();
+            dto.setId(p.getId());
+            dto.setCode(p.getCode());
+            dto.setNameEn(p.getNameEn());
+            dto.setNameMr(p.getNameMr());
+            dto.setDescriptionMr(p.getDescriptionMr());
+            dto.setIsActive(p.getIsActive());
+            dto.setTargetAmount(p.getTargetAmount() != null && p.getTargetAmount().compareTo(BigDecimal.ZERO) > 0
+                    ? p.getTargetAmount()
+                    : defaultTarget);
+            dto.setCollectedAmount(sumByPurpose.getOrDefault(p.getId(), BigDecimal.ZERO));
+            dto.setDonorCount(countByPurpose.getOrDefault(p.getId(), 0L));
+            summaries.add(dto);
+        }
+        return summaries;
     }
 
     @Override

@@ -15,4 +15,11 @@ public interface DonationRegistrationRepository extends JpaRepository<DonationRe
     
     @Query("SELECT MAX(d.id) FROM DonationRegistration d")
     Integer findMaxId();
+
+    @Query("SELECT d.donationPurpose.id, COALESCE(SUM(d.amount), 0), COUNT(d) " +
+           "FROM DonationRegistration d " +
+           "WHERE UPPER(COALESCE(d.paymentStatus, '')) IN ('SUCCESS', 'VERIFIED', 'PAID') " +
+           "AND UPPER(COALESCE(d.approvalStatus, 'APPROVED')) <> 'REJECTED' " +
+           "GROUP BY d.donationPurpose.id")
+    List<Object[]> getCollectedStatsByPurpose();
 }

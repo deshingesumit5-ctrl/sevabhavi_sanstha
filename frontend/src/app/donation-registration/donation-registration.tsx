@@ -25,7 +25,18 @@ import {
   X,
   HeartHandshake,
   Sparkles,
+  Users,
+  GraduationCap,
+  HeartPulse,
+  ShieldAlert,
+  MoreHorizontal,
 } from 'lucide-react';
+import generalImg from '../../assets/donation_photos/general.jpg';
+import educationImg from '../../assets/donation_photos/education.jpg';
+import medicalImg from '../../assets/donation_photos/medical.jpg';
+import disasterImg from '../../assets/donation_photos/disaster.jpg';
+import culturalImg from '../../assets/donation_photos/cultural.jpg';
+import otherImg from '../../assets/donation_photos/other.jpg';
 import {
   api,
   type State,
@@ -46,6 +57,156 @@ import { QRCodeSVG } from 'qrcode.react';
 
 const DRAFT_KEY = 'donation_reg_draft';
 const BANNER_SECTION_KEY = 'donation_registration_banner';
+const DEFAULT_TARGET_AMOUNT = 1000000;
+
+const PURPOSE_META: Record<
+  string,
+  {
+    badge: string;
+    image: string;
+    icon: React.ComponentType<{ size?: number; className?: string }>;
+    defaultDesc: string;
+    order: number;
+  }
+> = {
+  GENERAL: {
+    badge: 'सर्वसाधारण निधी',
+    image: generalImg,
+    icon: Users,
+    defaultDesc: 'संस्थेच्या विविध सामाजिक उपक्रमांसाठी (आरोग्य, शिक्षण, पर्यावरण, जनजागृती इ.) आपले योगदान द्या.',
+    order: 1,
+  },
+  GENERAL_FUND: {
+    badge: 'सर्वसाधारण निधी',
+    image: generalImg,
+    icon: Users,
+    defaultDesc: 'संस्थेच्या विविध सामाजिक उपक्रमांसाठी (आरोग्य, शिक्षण, पर्यावरण, जनजागृती इ.) आपले योगदान द्या.',
+    order: 1,
+  },
+  EDUCATION: {
+    badge: 'शिक्षण सहाय्य',
+    image: educationImg,
+    icon: GraduationCap,
+    defaultDesc: 'गरजू विद्यार्थ्यांसाठी शैक्षणिक मदत, पुस्तके, फी सहाय्य व शिष्यवृत्ती उपलब्ध करण्यासाठी.',
+    order: 2,
+  },
+  MEDICAL: {
+    badge: 'वैद्यकीय मदत',
+    image: medicalImg,
+    icon: HeartPulse,
+    defaultDesc: 'गरजू रुग्णांना उपचार, औषधोपचार, शस्त्रक्रिया व आरोग्य शिबिरे आयोजित करण्यासाठी सहकार्य करा.',
+    order: 3,
+  },
+  DISASTER: {
+    badge: 'आपत्ती व्यवस्थापन',
+    image: disasterImg,
+    icon: ShieldAlert,
+    defaultDesc: 'पूर, चक्रीवादळ, दुष्काळ किंवा अन्य नैसर्गिक आपत्तीमध्ये तात्काळ मदत, निवारा व जीवनावश्यक साहित्यासाठी योगदान द्या.',
+    order: 4,
+  },
+  CULTURAL: {
+    badge: 'सांस्कृतिक कार्यक्रम',
+    image: culturalImg,
+    icon: Sparkles,
+    defaultDesc: 'कोकणी संस्कृती, लोककला, कला महोत्सव आणि सामाजिक एकात्मतेसाठी विविध कार्यक्रमांसाठी मदत.',
+    order: 5,
+  },
+  OTHER: {
+    badge: 'इतर देणगी',
+    image: otherImg,
+    icon: MoreHorizontal,
+    defaultDesc: 'वरील यादीव्यतिरिक्त इतर विशेष कारणासाठी आपले योगदान नोंदवा.',
+    order: 6,
+  },
+};
+
+const DEFAULT_DONATION_PURPOSES: DonationPurpose[] = [
+  {
+    id: 1,
+    code: 'GENERAL',
+    nameEn: 'General Fund',
+    nameMr: 'सर्वसाधारण निधी / समाजोपयोगी कार्य',
+    descriptionMr: PURPOSE_META.GENERAL.defaultDesc,
+    targetAmount: DEFAULT_TARGET_AMOUNT,
+    collectedAmount: 0,
+    donorCount: 0,
+  },
+  {
+    id: 2,
+    code: 'EDUCATION',
+    nameEn: 'Education Support',
+    nameMr: 'शिक्षण सहाय्य व शिष्यवृत्ती',
+    descriptionMr: PURPOSE_META.EDUCATION.defaultDesc,
+    targetAmount: DEFAULT_TARGET_AMOUNT,
+    collectedAmount: 0,
+    donorCount: 0,
+  },
+  {
+    id: 3,
+    code: 'MEDICAL',
+    nameEn: 'Medical Aid',
+    nameMr: 'वैद्यकीय मदत व आरोग्य शिबीर',
+    descriptionMr: PURPOSE_META.MEDICAL.defaultDesc,
+    targetAmount: DEFAULT_TARGET_AMOUNT,
+    collectedAmount: 0,
+    donorCount: 0,
+  },
+  {
+    id: 4,
+    code: 'DISASTER',
+    nameEn: 'Disaster Relief',
+    nameMr: 'आपत्ती व्यवस्थापन व मदत निधी',
+    descriptionMr: PURPOSE_META.DISASTER.defaultDesc,
+    targetAmount: DEFAULT_TARGET_AMOUNT,
+    collectedAmount: 0,
+    donorCount: 0,
+  },
+  {
+    id: 5,
+    code: 'CULTURAL',
+    nameEn: 'Cultural & Event Fund',
+    nameMr: 'सांस्कृतिक व सामाजिक कार्यक्रम',
+    descriptionMr: PURPOSE_META.CULTURAL.defaultDesc,
+    targetAmount: DEFAULT_TARGET_AMOUNT,
+    collectedAmount: 0,
+    donorCount: 0,
+  },
+  {
+    id: 6,
+    code: 'OTHER',
+    nameEn: 'Other Donation Purpose',
+    nameMr: 'इतर देणगी उद्देश (Other)',
+    descriptionMr: PURPOSE_META.OTHER.defaultDesc,
+    targetAmount: DEFAULT_TARGET_AMOUNT,
+    collectedAmount: 0,
+    donorCount: 0,
+  },
+];
+
+const formatIndianNumber = (val: number): string => {
+  return new Intl.NumberFormat('en-IN').format(Math.round(val || 0));
+};
+
+const normalizeDonationPurposes = (purposes: DonationPurpose[]): DonationPurpose[] => {
+  const list = purposes.length > 0 ? [...purposes] : [...DEFAULT_DONATION_PURPOSES];
+  if (!list.some(p => (p.code || '').toUpperCase() === 'OTHER')) {
+    list.push({
+      id: -1,
+      code: 'OTHER',
+      nameEn: 'Other Donation Purpose',
+      nameMr: 'इतर देणगी उद्देश (Other)',
+      descriptionMr: PURPOSE_META.OTHER.defaultDesc,
+      targetAmount: DEFAULT_TARGET_AMOUNT,
+      collectedAmount: 0,
+      donorCount: 0,
+    });
+  }
+  return list.sort((a, b) => {
+    const orderA = PURPOSE_META[(a.code || '').toUpperCase()]?.order ?? 99;
+    const orderB = PURPOSE_META[(b.code || '').toUpperCase()]?.order ?? 99;
+    return orderA - orderB;
+  });
+};
 
 export const DonationRegistrationPage: React.FC = () => {
   const formContainerRef = useRef<HTMLDivElement>(null);
@@ -121,17 +282,37 @@ export const DonationRegistrationPage: React.FC = () => {
 
       donationTypeId: '1',
       donationPurposeId: '',
+      donationPurposeCode: '',
       customPurpose: '',
       inMemoryOfToggle: false,
       inMemoryOfName: '',
       isAnonymous: false,
       message: '',
 
-      amount: '1000',
+      amount: '0',
       currency: 'INR',
       paymentMethod: 'UPI',
     };
   });
+
+  const loadPurposeSummaries = async (forceRefresh = false) => {
+    try {
+      const summary = await api.getDonationPurposesSummary(forceRefresh);
+      if (summary && summary.length > 0) {
+        setDonationPurposes(normalizeDonationPurposes(summary));
+        return;
+      }
+    } catch (err) {
+      console.warn('Failed to fetch donation purpose summary, falling back to basic list:', err);
+    }
+
+    try {
+      const basic = await api.getDonationPurposes();
+      setDonationPurposes(normalizeDonationPurposes(basic));
+    } catch {
+      setDonationPurposes(normalizeDonationPurposes(DEFAULT_DONATION_PURPOSES));
+    }
+  };
 
   // Reset back to Category Summary when navigated via Sidebar/Footer link
   useEffect(() => {
@@ -141,14 +322,18 @@ export const DonationRegistrationPage: React.FC = () => {
       setRegistrationComplete(false);
       setShowSuccessModal(false);
       setCurrentStep(1);
+      loadPurposeSummaries(true);
     }
   }, [location.state]);
 
-  const handleSelectCategory = (purposeId: string) => {
+  const handleSelectCategory = (purpose: DonationPurpose) => {
+    const isOther = (purpose.code || '').toUpperCase() === 'OTHER';
+    const purposeIdValue = purpose.id > 0 ? purpose.id.toString() : 'other';
     setFormData((prev: any) => ({
       ...prev,
-      donationPurposeId: purposeId,
-      customPurpose: purposeId === 'other' ? prev.customPurpose || '' : '',
+      donationPurposeId: purposeIdValue,
+      donationPurposeCode: purpose.code || (isOther ? 'OTHER' : ''),
+      customPurpose: isOther ? prev.customPurpose || '' : '',
     }));
     setErrors({});
     setRegistrationComplete(false);
@@ -194,7 +379,7 @@ export const DonationRegistrationPage: React.FC = () => {
         const [statesRes, typesRes, purposesRes, qrRes] = await Promise.allSettled([
           api.getStates(),
           api.getDonationTypes(),
-          api.getDonationPurposes(),
+          api.getDonationPurposesSummary(true),
           api.getPaymentQrSettings(),
         ]);
 
@@ -241,16 +426,9 @@ export const DonationRegistrationPage: React.FC = () => {
         }
 
         if (purposesRes.status === 'fulfilled' && purposesRes.value.length > 0) {
-          setDonationPurposes(purposesRes.value);
+          setDonationPurposes(normalizeDonationPurposes(purposesRes.value));
         } else {
-          const defaultPurposes: DonationPurpose[] = [
-            { id: 1, code: 'GENERAL_FUND', nameEn: 'General Fund', nameMr: 'सर्वसाधारण निधी / समाजोपयोगी कार्य', descriptionMr: 'संस्थेच्या विविध सामाजिक उपक्रमांसाठी' },
-            { id: 2, code: 'EDUCATION', nameEn: 'Educational Aid', nameMr: 'शैक्षणिक मदत व शिष्यवृत्ती', descriptionMr: 'गरजू विद्यार्थ्यांसाठी शैक्षणिक मदत' },
-            { id: 3, code: 'MEDICAL', nameEn: 'Medical Support', nameMr: 'वैद्यकीय मदत व आरोग्य शिबीर', descriptionMr: 'आरोग्य व रुग्ण सेवेसाठी' },
-            { id: 4, code: 'DISASTER', nameEn: 'Disaster Relief', nameMr: 'आपत्ती व्यवस्थापन व मदत निधी', descriptionMr: 'नैसर्गिक आपत्ती काळात मदतीसाठी' },
-            { id: 5, code: 'CULTURAL', nameEn: 'Cultural & Event Fund', nameMr: 'सांस्कृतिक व सामाजिक कार्यक्रम', descriptionMr: 'सांस्कृतिक व सामाजिक कार्यक्रमांसाठी' },
-          ];
-          setDonationPurposes(defaultPurposes);
+          await loadPurposeSummaries(true);
         }
 
         if (qrRes.status === 'fulfilled') {
@@ -311,6 +489,13 @@ export const DonationRegistrationPage: React.FC = () => {
       val = value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
     } else if (name === 'amount') {
       val = value.replace(/[^0-9]/g, '');
+      if (val.length > 1) {
+        val = val.replace(/^0+/, '') || '0';
+      }
+      if (paymentSubmitted) {
+        setPaymentSubmitted(false);
+        setPaymentSuccessMessage(null);
+      }
     }
 
     setFormData((prev: any) => ({ ...prev, [name]: val }));
@@ -390,11 +575,17 @@ export const DonationRegistrationPage: React.FC = () => {
     try {
       const finalTxnId = 'TXN-' + Date.now() + Math.random().toString(36).substring(2, 7).toUpperCase();
 
+      const otherPurpose = donationPurposes.find(p => (p.code || '').toUpperCase() === 'OTHER' && p.id > 0);
+      const isOther =
+        formData.donationPurposeId === 'other' ||
+        (formData.donationPurposeCode || '').toUpperCase() === 'OTHER' ||
+        (otherPurpose && formData.donationPurposeId === otherPurpose.id.toString());
+
       const finalPurposeId = formData.donationPurposeId === 'other'
-        ? (donationPurposes[0]?.id || 1)
+        ? (otherPurpose?.id || donationPurposes[0]?.id || 1)
         : Number(formData.donationPurposeId || 1);
 
-      const finalMessage = formData.donationPurposeId === 'other'
+      const finalMessage = isOther
         ? (formData.customPurpose ? `उद्देश: ${formData.customPurpose}${formData.message ? '\n' + formData.message : ''}` : formData.message)
         : formData.message;
 
@@ -428,26 +619,25 @@ export const DonationRegistrationPage: React.FC = () => {
       const result = await api.submitDonationRegistration(payload);
       setReceiptNumber(result.receiptNumber);
 
-      // If screenshot file passed or available from preview, save to general payment submission
+      // Save payment record (and screenshot if provided) so it appears in Admin Payments -> Donation Payments
       const uploadScreenshot =
         file || screenshotFile || (screenshotPreview ? dataUrlToFile(screenshotPreview, `donation_payment_${result.id}`) : null);
+      const pData = new FormData();
+      pData.append('registrationId', result.id.toString());
+      pData.append('registrationType', 'DONATION');
+      pData.append('memberName', formData.fullName);
+      pData.append('memberMobile', formData.mobile);
+      pData.append('amount', formData.amount);
+      pData.append('membershipType', 'DONATION');
+      pData.append('paymentMode', 'UPI');
+      pData.append('upiTxnId', finalTxnId);
       if (uploadScreenshot) {
-        try {
-          const pData = new FormData();
-          pData.append('registrationId', result.id.toString());
-          pData.append('registrationType', 'DONATION');
-          pData.append('memberName', formData.fullName);
-          pData.append('memberMobile', formData.mobile);
-          pData.append('amount', formData.amount);
-          pData.append('membershipType', 'DONATION');
-          pData.append('paymentMode', 'UPI');
-          pData.append('upiTxnId', finalTxnId);
-          pData.append('file', uploadScreenshot);
-          await api.submitPayment(pData);
-        } catch (payErr) {
-          console.error('Failed to upload donation payment screenshot:', payErr);
-        }
+        pData.append('file', uploadScreenshot);
       }
+      await api.submitPayment(pData);
+
+      // Refresh real collected totals immediately
+      loadPurposeSummaries(true);
 
       setPaymentSubmitted(true);
       setPaymentSuccessMessage('तुमचे देणगी पेमेंट यशस्वी झाले आहे! तुम्ही नोंदणी पूर्ण करू शकता.');
@@ -472,12 +662,16 @@ export const DonationRegistrationPage: React.FC = () => {
     }
 
     if (currentStep === 3) {
+      if (!screenshotFile && !screenshotPreview) {
+        setErrors(prev => ({ ...prev, screenshot: 'कृपया पेमेंटचा स्क्रीनशॉट अपलोड करा.' }));
+        return;
+      }
       if (!paymentSubmitted) {
         if (!formData.amount || Number(formData.amount) < 10) {
           setErrors(prev => ({ ...prev, amount: 'कृपया प्रथम देणगी रक्कम प्रविष्ट करा.' }));
           return;
         }
-        // Attempt final submission if not submitted via screenshot
+        // Attempt final submission if not submitted via screenshot or amount changed
         const success = await handlePaymentSubmit(screenshotFile || undefined);
         if (!success) return;
       }
@@ -493,8 +687,9 @@ export const DonationRegistrationPage: React.FC = () => {
 
     // Save draft to backend
     try {
+      const otherPurpose = donationPurposes.find(p => (p.code || '').toUpperCase() === 'OTHER' && p.id > 0);
       const finalDraftPurposeId = formData.donationPurposeId === 'other'
-        ? (donationPurposes[0]?.id || 1)
+        ? (otherPurpose?.id || donationPurposes[0]?.id || 1)
         : Number(formData.donationPurposeId || 1);
 
       await api.saveDonationDraft({
@@ -530,9 +725,18 @@ export const DonationRegistrationPage: React.FC = () => {
   };
 
   // Helper Labels
-  const selectedPurpose = formData.donationPurposeId === 'other'
-    ? { nameMr: formData.customPurpose || 'इतर' }
-    : donationPurposes.find(p => p.id.toString() === formData.donationPurposeId);
+  const matchedPurpose = donationPurposes.find(p => p.id.toString() === formData.donationPurposeId);
+  const isOtherPurpose =
+    formData.donationPurposeId === 'other' ||
+    (formData.donationPurposeCode || '').toUpperCase() === 'OTHER' ||
+    (matchedPurpose?.code || '').toUpperCase() === 'OTHER';
+  const selectedPurpose = isOtherPurpose
+    ? {
+        nameMr: formData.customPurpose
+          ? `${matchedPurpose?.nameMr || 'इतर देणगी उद्देश (Other)'} - ${formData.customPurpose}`
+          : matchedPurpose?.nameMr || 'इतर देणगी उद्देश (Other)',
+      }
+    : matchedPurpose;
   const selectedState = states.find(s => s.id.toString() === formData.stateId);
   const selectedDistrict = districts.find(d => d.id.toString() === formData.districtId);
   const selectedTaluka = talukas.find(t => t.id.toString() === formData.talukaId);
@@ -644,13 +848,14 @@ export const DonationRegistrationPage: React.FC = () => {
 
       donationTypeId: '1',
       donationPurposeId: '',
+      donationPurposeCode: '',
       customPurpose: '',
       inMemoryOfToggle: false,
       inMemoryOfName: '',
       isAnonymous: false,
       message: '',
 
-      amount: '1000',
+      amount: '0',
       currency: 'INR',
       paymentMethod: 'UPI',
     });
@@ -660,6 +865,7 @@ export const DonationRegistrationPage: React.FC = () => {
     setPaymentSuccessMessage(null);
     setShowPreviewModal(false);
     clearDraft(DRAFT_KEY);
+    loadPurposeSummaries(true);
     scrollToTop();
   };
 
@@ -669,6 +875,11 @@ export const DonationRegistrationPage: React.FC = () => {
       <RegistrationSuccessModal
         isOpen={showSuccessModal}
         onClose={() => setShowSuccessModal(false)}
+        registrationNumber={receiptNumber || undefined}
+        numberLabel="पावती क्रमांक:"
+        title="देणगी यशस्वीरित्या सादर झाली!"
+        message="Thank you for your generous contribution! Your donation has been received and will be verified shortly. Your official donation receipt is ready to view and download. For any further information or assistance, please contact us on the provided contact number."
+        buttonText="ठीक आहे / देणगी पावती पहा (OK)"
       />
 
       {/* 1. Hero Banner (Matches Member Registration Banner Size & Design) */}
@@ -725,11 +936,16 @@ export const DonationRegistrationPage: React.FC = () => {
       </section>
 
       {/* Form Section Container */}
-      <section className="w-full px-4 max-w-4xl mx-auto space-y-6 section-gap-top mb-12" ref={formContainerRef}>
+      <section
+        className={`w-full px-4 mx-auto space-y-6 section-gap-top mb-12 ${
+          showCategorySelection && !registrationComplete ? 'max-w-6xl' : 'max-w-4xl'
+        }`}
+        ref={formContainerRef}
+      >
 
         {/* Donation Category Selection Screen */}
         {showCategorySelection && !registrationComplete ? (
-          <div className="bg-white rounded-card-lg border border-saffron/15 shadow-soft p-6 md:p-8 space-y-6 animate-fadeIn">
+          <div className="bg-white rounded-card-lg border border-saffron/15 shadow-soft p-5 sm:p-6 md:p-8 space-y-6 animate-fadeIn">
             <div className="text-center space-y-2 border-b border-saffron/10 pb-5">
               <div className="w-12 h-12 rounded-2xl bg-saffron/10 text-saffron-dark flex items-center justify-center mx-auto">
                 <HeartHandshake size={26} />
@@ -742,65 +958,107 @@ export const DonationRegistrationPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {donationPurposes.map((purpose) => (
-                <button
-                  key={purpose.id}
-                  type="button"
-                  onClick={() => handleSelectCategory(purpose.id.toString())}
-                  className="text-left p-5 rounded-card-lg border-2 border-saffron/15 bg-cream/25 hover:bg-saffron/5 hover:border-saffron transition-all group shadow-xs flex flex-col justify-between gap-3 cursor-pointer"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-saffron/15 text-saffron-dark group-hover:bg-saffron group-hover:text-white transition-colors">
-                        <Sparkles size={16} />
-                      </span>
-                      <span className="text-[11px] font-bold text-saffron-dark opacity-80 group-hover:opacity-100">
-                        निवडा →
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
+              {donationPurposes.map((purpose) => {
+                const codeKey = (purpose.code || '').toUpperCase();
+                const meta = PURPOSE_META[codeKey] || PURPOSE_META.OTHER;
+                const BadgeIcon = meta.icon;
+                const targetAmount = Number(purpose.targetAmount ?? DEFAULT_TARGET_AMOUNT) || DEFAULT_TARGET_AMOUNT;
+                const collectedAmount = Number(purpose.collectedAmount ?? 0) || 0;
+                const donorCount = Number(purpose.donorCount ?? 0) || 0;
+                const rawPercent = targetAmount > 0 ? (collectedAmount / targetAmount) * 100 : 0;
+                const barPercent = Math.min(100, Math.max(0, rawPercent));
+                const displayPercent =
+                  collectedAmount > 0 && Math.round(rawPercent) === 0
+                    ? rawPercent.toFixed(1)
+                    : Math.round(rawPercent).toString();
+
+                return (
+                  <button
+                    key={purpose.code || purpose.id}
+                    type="button"
+                    onClick={() => handleSelectCategory(purpose)}
+                    className="text-left rounded-2xl border border-saffron/20 bg-white hover:border-saffron hover:shadow-soft-lg transition-all duration-200 group shadow-soft flex flex-col justify-between overflow-hidden cursor-pointer"
+                  >
+                    {/* Card Image Header with Floating Category Pill */}
+                    <div className="relative h-44 w-full overflow-hidden bg-cream">
+                      <img
+                        src={meta.image}
+                        alt={purpose.nameMr}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 backdrop-blur-xs shadow-sm border border-saffron/20 text-[11px] font-bold text-charcoal">
+                        <BadgeIcon size={14} className="text-saffron" />
+                        <span>{meta.badge}</span>
                       </span>
                     </div>
-                    <h3 className="text-base font-bold text-charcoal group-hover:text-saffron-dark transition-colors" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                      {purpose.nameMr}
-                    </h3>
-                    {purpose.descriptionMr && (
-                      <p className="text-xs text-charcoal/65 leading-relaxed">
-                        {purpose.descriptionMr}
-                      </p>
-                    )}
-                  </div>
-                  <div className="pt-2 border-t border-saffron/10 flex items-center justify-between text-xs font-bold text-saffron-dark">
-                    <span>देणगी द्या</span>
-                    <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                </button>
-              ))}
 
-              <button
-                type="button"
-                onClick={() => handleSelectCategory('other')}
-                className="text-left p-5 rounded-card-lg border-2 border-dashed border-saffron/30 bg-white hover:bg-saffron/5 hover:border-saffron transition-all group shadow-xs flex flex-col justify-between gap-3 cursor-pointer"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-charcoal/10 text-charcoal group-hover:bg-saffron group-hover:text-white transition-colors">
-                      <Plus size={16} />
-                    </span>
-                    <span className="text-[11px] font-bold text-saffron-dark opacity-80 group-hover:opacity-100">
-                      निवडा →
-                    </span>
-                  </div>
-                  <h3 className="text-base font-bold text-charcoal group-hover:text-saffron-dark transition-colors" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                    इतर देणगी उद्देश (Other)
-                  </h3>
-                  <p className="text-xs text-charcoal/65 leading-relaxed">
-                    वरील यादीव्यतिरिक्त इतर विशेष कारणासाठी देणगी नोंदवा.
-                  </p>
-                </div>
-                <div className="pt-2 border-t border-saffron/10 flex items-center justify-between text-xs font-bold text-saffron-dark">
-                  <span>देणगी द्या</span>
-                  <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
-                </div>
-              </button>
+                    {/* Card Body */}
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-4 w-full">
+                      <div className="space-y-2">
+                        <h3
+                          className="text-base md:text-[17px] font-extrabold text-saffron-dark group-hover:text-saffron transition-colors leading-snug"
+                          style={{ fontFamily: "'Baloo 2', sans-serif" }}
+                        >
+                          {purpose.nameMr}
+                        </h3>
+                        <p className="text-xs text-charcoal/70 leading-relaxed">
+                          {purpose.descriptionMr || meta.defaultDesc}
+                        </p>
+                      </div>
+
+                      {/* Real Progress & Target Section */}
+                      <div className="space-y-2.5 pt-1">
+                        <div className="flex items-end justify-between gap-2">
+                          <div>
+                            <span className="block text-[11px] font-bold text-charcoal/70">
+                              आतापर्यंत जमा:
+                            </span>
+                            <span className="text-sm md:text-base font-extrabold text-saffron-dark">
+                              ₹{formatIndianNumber(collectedAmount)}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="block text-[11px] font-bold text-charcoal/70">
+                              लक्ष्य:
+                            </span>
+                            <span className="text-sm md:text-base font-extrabold text-charcoal">
+                              ₹{formatIndianNumber(targetAmount)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Progress Bar (Website Orange Theme) */}
+                        <div className="w-full h-5 bg-amber-100/80 border border-saffron/15 rounded-full overflow-hidden relative flex items-center justify-center">
+                          <div
+                            className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-saffron to-saffron-dark rounded-full transition-all duration-500"
+                            style={{ width: `${barPercent}%` }}
+                          />
+                          <span
+                            className={`relative z-10 text-[11px] font-extrabold ${
+                              barPercent >= 50 ? 'text-white' : 'text-saffron-dark'
+                            }`}
+                          >
+                            {displayPercent}%
+                          </span>
+                        </div>
+
+                        {/* Footer: Donor Count & CTA Button */}
+                        <div className="pt-2.5 border-t border-saffron/10 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-charcoal/80">
+                            <Users size={15} className="text-saffron-dark shrink-0" />
+                            <span>{formatIndianNumber(donorCount)} दात्यांचे योगदान</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-saffron to-saffron-dark group-hover:from-saffron-dark group-hover:to-amber-700 text-white text-xs font-bold shadow-xs transition-all shrink-0">
+                            <span>देणगी द्या</span>
+                            <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         ) : (
@@ -820,6 +1078,7 @@ export const DonationRegistrationPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setShowCategorySelection(true);
+                      loadPurposeSummaries(true);
                       scrollToTop();
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream border border-saffron/25 text-xs font-bold text-saffron-dark hover:bg-saffron/10 transition-colors cursor-pointer"
@@ -1074,36 +1333,8 @@ export const DonationRegistrationPage: React.FC = () => {
                   </h2>
 
                   <div className="space-y-5">
-                    {/* Donation Purpose Dropdown */}
-                    <div>
-                      <label className="block text-xs font-bold text-charcoal/75 mb-1">
-                        निधीचा उद्देश निवडा <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        name="donationPurposeId"
-                        value={formData.donationPurposeId}
-                        onChange={(e) => {
-                          handleInputChange(e);
-                          if (e.target.value !== 'other') {
-                            setFormData((prev: any) => ({ ...prev, customPurpose: '' }));
-                          }
-                        }}
-                        className={`w-full px-3.5 py-2.5 rounded-card border text-sm outline-none bg-white transition-all ${errors.donationPurposeId
-                            ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
-                            : 'border-charcoal/20 focus:border-saffron focus:ring-1 focus:ring-saffron'
-                          }`}
-                      >
-                        <option value="">निधीचा उद्देश निवडा</option>
-                        {donationPurposes.map(p => (
-                          <option key={p.id} value={p.id.toString()}>{p.nameMr}</option>
-                        ))}
-                        <option value="other">इतर</option>
-                      </select>
-                      {errors.donationPurposeId && <p className="text-red-500 text-xs mt-1">{errors.donationPurposeId}</p>}
-                    </div>
-
                     {/* Custom Purpose Input Field when "इतर" is selected */}
-                    {formData.donationPurposeId === 'other' && (
+                    {isOtherPurpose && (
                       <div>
                         <label className="block text-xs font-bold text-charcoal/75 mb-1">
                           निधीचा उद्देश प्रविष्ट करा <span className="text-red-500">*</span>
@@ -1210,9 +1441,15 @@ export const DonationRegistrationPage: React.FC = () => {
                         <input
                           type="text"
                           name="amount"
+                          inputMode="numeric"
                           value={formData.amount}
                           onChange={handleInputChange}
-                          placeholder="उदा. १०००"
+                          onBlur={() => {
+                            if (!formData.amount) {
+                              setFormData((prev: any) => ({ ...prev, amount: '0' }));
+                            }
+                          }}
+                          placeholder="0"
                           className={`w-full pl-8 pr-4 py-2.5 rounded-card border text-base font-bold text-saffron outline-none bg-white transition-all ${errors.amount
                               ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
                               : 'border-saffron/40 focus:border-saffron focus:ring-1 focus:ring-saffron'

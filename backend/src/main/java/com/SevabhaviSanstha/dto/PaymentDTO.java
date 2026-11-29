@@ -22,4 +22,8 @@ public class PaymentDTO {
     private String verifiedBy;
     private LocalDateTime verifiedAt;
     private String rejectionReason;
+    private Integer donationPurposeId;
+    private String donationPurposeCode;
+    private String donationPurposeNameMr;
+    private String donationCustomPurpose;
 }

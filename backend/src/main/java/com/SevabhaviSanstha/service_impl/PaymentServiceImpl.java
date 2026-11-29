@@ -325,7 +325,10 @@ public class PaymentServiceImpl implements PaymentService {
             screenshotUrl = "/uploads/gallery/" + fileName;
         }
 
-        Payment payment = new Payment();
+        Payment payment = "DONATION".equals(normalizedType)
+                ? paymentRepository.findFirstByRegistrationTypeIgnoreCaseAndRegistrationIdOrderByIdDesc(normalizedType, targetRegId)
+                        .orElseGet(Payment::new)
+                : new Payment();
         // memberId is only set for member registrations; set to null for other types to decouple from legacy member_registrations FK
         payment.setMemberId("MEMBER".equals(normalizedType) ? targetRegId : null);
         payment.setRegistrationType(normalizedType);
@@ -334,7 +337,9 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setMembershipType(membershipType != null ? membershipType : "annual");
         payment.setPaymentMode(paymentMode != null ? paymentMode : (isCash ? "Cash" : "GPay"));
         payment.setUpiTxnId(resolvedTxnId);
-        payment.setScreenshotUrl(screenshotUrl);
+        if (screenshotUrl != null) {
+            payment.setScreenshotUrl(screenshotUrl);
+        }
         payment.setPaymentDate(LocalDateTime.now());
         payment.setStatus(isCash ? "पडताळलेले" : "सादर केले");
 
@@ -386,8 +391,7 @@ public class PaymentServiceImpl implements PaymentService {
                 } else if ("DONATION".equals(regType) || (p.getMembershipType() != null && p.getMembershipType().toLowerCase().contains("donation"))) {
                     DonationRegistration donation = donationRegistrationRepository.findById(regId).orElse(null);
                     if (donation != null) {
-                        dto.setMemberName(donation.getFullName());
-                        dto.setMemberMobile(donation.getMobile());
+                        populateDonationDetails(dto, donation);
                     }
                 } else {
                     MemberRegistration member = memberRegistrationRepository.findById(regId).orElse(null);
@@ -476,10 +480,7 @@ public class PaymentServiceImpl implements PaymentService {
                     dto.setMemberMobile(s.getMobile());
                 });
             } else if ("DONATION".equals(regType)) {
-                donationRegistrationRepository.findById(regId).ifPresent(d -> {
-                    dto.setMemberName(d.getFullName());
-                    dto.setMemberMobile(d.getMobile());
-                });
+                donationRegistrationRepository.findById(regId).ifPresent(d -> populateDonationDetails(dto, d));
             } else {
                 memberRegistrationRepository.findById(regId).ifPresent(m -> {
                     dto.setMemberName(m.getFullName());
@@ -489,5 +490,23 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         return dto;
+    }
+
+    private void populateDonationDetails(PaymentDTO dto, DonationRegistration donation) {
+        dto.setMemberName(donation.getFullName());
+        dto.setMemberMobile(donation.getMobile());
+        if (donation.getDonationPurpose() != null) {
+            dto.setDonationPurposeId(donation.getDonationPurpose().getId());
+            dto.setDonationPurposeCode(donation.getDonationPurpose().getCode());
+            dto.setDonationPurposeNameMr(donation.getDonationPurpose().getNameMr());
+        }
+        String msg = donation.getMessage();
+        if (msg != null && msg.startsWith("उद्देश:")) {
+            int nl = msg.indexOf('\n');
+            String custom = (nl >= 0 ? msg.substring(0, nl) : msg).replaceFirst("^उद्देश:\\s*", "").trim();
+            if (!custom.isEmpty()) {
+                dto.setDonationCustomPurpose(custom);
+            }
+        }
     }
 }

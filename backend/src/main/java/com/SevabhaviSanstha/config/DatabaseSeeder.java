@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
@@ -102,7 +103,9 @@ public class DatabaseSeeder implements CommandLineRunner {
                     { "MEDICAL", "Medical Aid", "वैद्यकीय मदत व आरोग्य शिबीर", "आरोग्य व रुग्ण सेवेसाठी" },
                     { "DISASTER", "Disaster Relief", "आपत्ती व्यवस्थापन व मदत निधी", "नैसर्गिक आपत्ती काळात मदतीसाठी" },
                     { "CULTURAL", "Cultural & Event Fund", "सांस्कृतिक व सामाजिक कार्यक्रम",
-                            "सांस्कृतिक व सामाजिक कार्यक्रमांसाठी" }
+                            "सांस्कृतिक व सामाजिक कार्यक्रमांसाठी" },
+                    { "OTHER", "Other Donation Purpose", "इतर देणगी उद्देश (Other)",
+                            "वरील यादीव्यतिरिक्त इतर विशेष कारणासाठी देणगी नोंदवा." }
             };
             for (String[] p : defaultPurposes) {
                 DonationPurpose dp = new DonationPurpose();
@@ -110,10 +113,30 @@ public class DatabaseSeeder implements CommandLineRunner {
                 dp.setNameEn(p[1]);
                 dp.setNameMr(p[2]);
                 dp.setDescriptionMr(p[3]);
+                dp.setTargetAmount(new BigDecimal("1000000.00"));
                 dp.setIsActive(true);
                 donationPurposeRepository.save(dp);
             }
             System.out.println("Default donation purposes seeded successfully.");
+        } else {
+            if (donationPurposeRepository.findByCode("OTHER").isEmpty()) {
+                DonationPurpose otherPurpose = new DonationPurpose();
+                otherPurpose.setCode("OTHER");
+                otherPurpose.setNameEn("Other Donation Purpose");
+                otherPurpose.setNameMr("इतर देणगी उद्देश (Other)");
+                otherPurpose.setDescriptionMr("वरील यादीव्यतिरिक्त इतर विशेष कारणासाठी देणगी नोंदवा.");
+                otherPurpose.setTargetAmount(new BigDecimal("1000000.00"));
+                otherPurpose.setIsActive(true);
+                donationPurposeRepository.save(otherPurpose);
+                System.out.println("Seeded OTHER donation purpose.");
+            }
+            BigDecimal defaultTarget = new BigDecimal("1000000.00");
+            for (DonationPurpose dp : donationPurposeRepository.findAll()) {
+                if (dp.getTargetAmount() == null || dp.getTargetAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                    dp.setTargetAmount(defaultTarget);
+                    donationPurposeRepository.save(dp);
+                }
+            }
         }
     }
 

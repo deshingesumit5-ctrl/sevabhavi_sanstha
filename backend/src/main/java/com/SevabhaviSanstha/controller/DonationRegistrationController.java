@@ -1,5 +1,6 @@
 package com.SevabhaviSanstha.controller;
 
+import com.SevabhaviSanstha.dto.DonationPurposeSummaryDTO;
 import com.SevabhaviSanstha.dto.DonationRequestDTO;
 import com.SevabhaviSanstha.dto.PaymentVerificationRequest;
 import com.SevabhaviSanstha.entity.DonationPurpose;
@@ -34,6 +35,11 @@ public class DonationRegistrationController {
     @GetMapping("/donation-purposes")
     public ResponseEntity<List<DonationPurpose>> getDonationPurposes() {
         return ResponseEntity.ok(donationRegistrationService.getAllDonationPurposes());
+    }
+
+    @GetMapping("/donation-purposes/summary")
+    public ResponseEntity<List<DonationPurposeSummaryDTO>> getDonationPurposesSummary() {
+        return ResponseEntity.ok(donationRegistrationService.getDonationPurposeSummaries());
     }
 
     // Step-by-Step Draft endpoint

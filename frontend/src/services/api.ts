@@ -345,6 +345,9 @@ export interface DonationPurpose {
   nameEn: string;
   nameMr: string;
   descriptionMr?: string;
+  targetAmount?: number;
+  collectedAmount?: number;
+  donorCount?: number;
   isActive?: boolean;
 }
 
@@ -484,6 +487,10 @@ export interface PaymentData {
   verifiedBy: string | null;
   verifiedAt: string | null;
   rejectionReason: string | null;
+  donationPurposeId?: number;
+  donationPurposeCode?: string;
+  donationPurposeNameMr?: string;
+  donationCustomPurpose?: string;
 }
 
 
@@ -1112,6 +1119,7 @@ export const api = {
     invalidateCache('all_marriages');
     invalidateCache('all_shibirs');
     invalidateCache('all_donations');
+    invalidateCache('donation_purposes_summary');
     return data;
   },
 
@@ -1248,6 +1256,14 @@ export const api = {
     });
   },
 
+  getDonationPurposesSummary: async (forceRefresh = false): Promise<DonationPurpose[]> => {
+    return cachedFetch('donation_purposes_summary', async () => {
+      const res = await fetch(`${BASE_URL}/donation-purposes/summary`);
+      if (!res.ok) throw new Error('Failed to fetch donation purposes summary');
+      return res.json();
+    }, forceRefresh);
+  },
+
   saveDonationDraft: async (data: any): Promise<DonationRegistrationData> => {
     const res = await fetch(`${BASE_URL}/donation-registration/draft`, {
       method: 'POST',
@@ -1268,6 +1284,8 @@ export const api = {
     const json = await res.json().catch(() => null);
     if (!res.ok) throw new Error(json?.error || 'देणगी नोंदणी जतन करणे अयशस्वी.');
     invalidateCache('all_donations');
+    invalidateCache('donation_purposes_summary');
+    invalidateCache('all_payments');
     return json;
   },
 
@@ -1278,6 +1296,8 @@ export const api = {
       body: JSON.stringify(data),
     });
     if (!res.ok) throw new Error('पेमेंट पडताळणी अयशस्वी.');
+    invalidateCache('all_donations');
+    invalidateCache('donation_purposes_summary');
     return res.json();
   },
 
@@ -1305,6 +1325,7 @@ export const api = {
     if (!res.ok) throw new Error('Failed to update donation status');
     const updated = await res.json();
     invalidateCache('all_donations');
+    invalidateCache('donation_purposes_summary');
     return updated;
   },
 
