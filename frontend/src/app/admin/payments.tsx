@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { api, type MembershipPlan, type PaymentSettingResponse, type PaymentData } from '../../services/api';
+import { api, type MembershipPlan, type PaymentSettingResponse, type PaymentData, type DonationRegistrationData } from '../../services/api';
 import { imageUrl } from '../../services/galleryApi';
 import ConfirmModal, { type ConfirmState } from '../../components/ConfirmModal';
 import {
@@ -14,6 +14,8 @@ import {
   Search,
   Filter,
   Eye,
+  ChevronDown,
+  ChevronUp,
   Calendar,
   X,
   RefreshCw,
@@ -21,6 +23,25 @@ import {
   AlertCircle,
   Loader2
 } from 'lucide-react';
+
+type EnrichedPaymentData = PaymentData & {
+  donationDetails?: DonationRegistrationData;
+};
+
+const isDonationPayment = (p: PaymentData): boolean => {
+  const regType = (p.registrationType || '').toUpperCase();
+  const memType = (p.membershipType || '').toLowerCase();
+  return regType === 'DONATION' || memType.includes('donation') || memType.includes('देणगी');
+};
+
+const extractDonorMessage = (rawMessage?: string | null): string => {
+  if (!rawMessage) return '';
+  if (rawMessage.startsWith('उद्देश:')) {
+    const nl = rawMessage.indexOf('\n');
+    return nl >= 0 ? rawMessage.slice(nl + 1).trim() : '';
+  }
+  return rawMessage.trim();
+};
 
 const convertDigitsToMarathi = (str: string | number): string => {
   const marathiDigits = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
@@ -63,10 +84,12 @@ export const AdminPaymentsPage: React.FC = () => {
 
   // Payments Table state
   const initialCached = api.getCachedPayments();
-  const [payments, setPayments] = useState<PaymentData[]>(initialCached || []);
+  const [payments, setPayments] = useState<EnrichedPaymentData[]>(initialCached || []);
+  const [donations, setDonations] = useState<DonationRegistrationData[]>([]);
   const [loading, setLoading] = useState<boolean>(!initialCached);
   const [paymentCategoryTab, setPaymentCategoryTab] = useState<'marriage' | 'member' | 'shibir' | 'donation'>('marriage');
   const [donationPurposeFilter, setDonationPurposeFilter] = useState<string>('ALL');
+  const [expandedDonationId, setExpandedDonationId] = useState<number | null>(null);
   const [showFilters, setShowFilters] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState<string>('सर्व');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -82,7 +105,6 @@ export const AdminPaymentsPage: React.FC = () => {
 
   const [confirmState, setConfirmState] = useState<ConfirmState>({ open: false, message: '', onConfirm: () => { } });
   const closeConfirm = () => setConfirmState(prev => ({ ...prev, open: false }));
-  const askConfirm = (message: string, onConfirm: () => void) => setConfirmState({ open: true, message, onConfirm });
 
   // Load Data
   const loadPlans = async () => {
@@ -115,7 +137,7 @@ export const AdminPaymentsPage: React.FC = () => {
         api.getAllDonations().catch(() => []),
       ]);
 
-      const enriched = allPay.map((p) => {
+      const enriched: EnrichedPaymentData[] = allPay.map((p) => {
         let name = p.memberName;
         let mobile = p.memberMobile;
         let screenshotUrl = p.screenshotUrl;
@@ -123,12 +145,14 @@ export const AdminPaymentsPage: React.FC = () => {
         let donationPurposeCode = p.donationPurposeCode;
         let donationPurposeNameMr = p.donationPurposeNameMr;
         let donationCustomPurpose = p.donationCustomPurpose;
+        let donationDetails: DonationRegistrationData | undefined;
         const regType = (p.registrationType || '').toUpperCase();
         const regId = p.registrationId || p.memberId;
 
         if (regType === 'DONATION' || (p.membershipType || '').toLowerCase().includes('donation')) {
           const foundDon = allDon.find(d => d.id === regId);
           if (foundDon) {
+            donationDetails = foundDon;
             if (!name || name.startsWith('सदस्य #')) name = foundDon.fullName;
             if (!mobile) mobile = foundDon.mobile;
             if (foundDon.donationPurpose) {
@@ -181,12 +205,14 @@ export const AdminPaymentsPage: React.FC = () => {
           donationPurposeCode,
           donationPurposeNameMr,
           donationCustomPurpose,
+          donationDetails,
           memberName: name || 'अर्जदार #' + (regId || p.id),
           memberMobile: mobile || p.memberMobile || '-',
         };
       });
 
       setBrokenImages({});
+      setDonations(allDon);
       setPayments(enriched);
     } catch (err: any) {
       console.error('Error loading payments:', err);
@@ -253,16 +279,27 @@ export const AdminPaymentsPage: React.FC = () => {
 
   // Verify Payment Action
   const handleVerifyPayment = (id: number) => {
-    askConfirm('सदर पेमेंट पडताळलेले म्हणून चिन्हांकित करायचे का?', async () => {
-      setActionLoadingId(id);
-      try {
-        await api.updatePaymentStatus(id, 'पडताळलेले');
-        loadPayments();
-      } catch (err: any) {
-        alert('त्रुटी आली: ' + (err.message || err));
-      } finally {
-        setActionLoadingId(null);
-      }
+    setConfirmState({
+      open: true,
+      variant: 'approve',
+      message: 'सदर पेमेंट पडताळलेले म्हणून चिन्हांकित करायचे का?',
+      confirmText: 'मंजूर करा',
+      cancelText: 'नाकारा',
+      onConfirm: async () => {
+        setActionLoadingId(id);
+        try {
+          await api.updatePaymentStatus(id, 'पडताळलेले');
+          loadPayments();
+        } catch (err: any) {
+          alert('त्रुटी आली: ' + (err.message || err));
+        } finally {
+          setActionLoadingId(null);
+        }
+      },
+      onCancel: () => {
+        setRejectModalPaymentId(id);
+        setRejectionReason('');
+      },
     });
   };
 
@@ -432,6 +469,192 @@ export const AdminPaymentsPage: React.FC = () => {
     } catch {
       return dateStr;
     }
+  };
+
+  const renderDonorDetails = (p: EnrichedPaymentData) => {
+    const regId = p.registrationId || p.memberId;
+    const d = p.donationDetails || donations.find((item) => item.id === regId);
+    const donorMessage = extractDonorMessage(d?.message);
+
+    return (
+      <div className="bg-amber-50/40 border-t border-b border-saffron/20 p-4 sm:p-5 space-y-5 text-xs">
+        {/* वैयक्तिक माहिती */}
+        <div>
+          <h5
+            className="text-xs font-bold text-saffron-dark mb-3 border-b border-saffron/20 pb-1.5"
+            style={{ fontFamily: "'Baloo 2', sans-serif" }}
+          >
+            वैयक्तिक माहिती
+          </h5>
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">पूर्ण नाव</span>
+              <span className="font-normal text-charcoal">{d?.fullName || p.memberName || '-'}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">मोबाईल</span>
+              <span className="font-normal text-charcoal">{d?.mobile || p.memberMobile || '-'}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">ईमेल</span>
+              <span className="font-normal text-charcoal break-all">{d?.email || '-'}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">जन्मतारीख</span>
+              <span className="font-normal text-charcoal">{formatDate(d?.birthDate)}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">लिंग</span>
+              <span className="font-normal text-charcoal">{d?.gender || '-'}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">पॅन कार्ड क्रमांक</span>
+              <span className="font-mono font-normal text-charcoal">{d?.panNumber || '-'}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* पत्ता व ठिकाण */}
+        <div>
+          <h5
+            className="text-xs font-bold text-saffron-dark mb-3 border-b border-saffron/20 pb-1.5"
+            style={{ fontFamily: "'Baloo 2', sans-serif" }}
+          >
+            पत्ता व ठिकाण
+          </h5>
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+            <div className="col-span-2">
+              <span className="text-charcoal/50 font-semibold block mb-0.5">संपूर्ण पत्ता</span>
+              <span className="font-normal text-charcoal">{d?.address || '-'}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">शहर / गाव</span>
+              <span className="font-normal text-charcoal">{d?.city || '-'}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">तालुका</span>
+              <span className="font-normal text-charcoal">{d?.taluka?.nameMr || '-'}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">जिल्हा</span>
+              <span className="font-normal text-charcoal">{d?.district?.nameMr || '-'}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">राज्य & पिनकोड</span>
+              <span className="font-normal text-charcoal">
+                {d?.state?.nameMr || '-'}{d?.pincode ? ` (${d.pincode})` : ''}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* देणगी माहिती */}
+        <div>
+          <h5
+            className="text-xs font-bold text-saffron-dark mb-3 border-b border-saffron/20 pb-1.5"
+            style={{ fontFamily: "'Baloo 2', sans-serif" }}
+          >
+            देणगी माहिती
+          </h5>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">पावती क्रमांक</span>
+              <span className="font-mono font-bold text-charcoal">{d?.receiptNumber || '-'}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">देणगी प्रकार</span>
+              <span className="font-normal text-charcoal">{d?.donationType?.nameMr || '-'}</span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">देणगी उद्देश</span>
+              <span className="font-normal text-charcoal">
+                {d?.donationPurpose?.nameMr || p.donationPurposeNameMr || '-'}
+                {p.donationCustomPurpose ? ` (${p.donationCustomPurpose})` : ''}
+              </span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">स्मरणार्थ / सन्मानार्थ</span>
+              <span className="font-normal text-charcoal">
+                {d?.inMemoryOfToggle ? `होय (${d.inMemoryOfName || '-'})` : 'नाही'}
+              </span>
+            </div>
+            <div>
+              <span className="text-charcoal/50 font-semibold block mb-0.5">निनावी देणगी (Anonymous)</span>
+              <span className="font-normal text-charcoal">{d?.isAnonymous ? 'होय' : 'नाही'}</span>
+            </div>
+            {donorMessage && (
+              <div className="col-span-2 md:col-span-5">
+                <span className="text-charcoal/50 font-semibold block mb-0.5">संदेश / अभिप्राय</span>
+                <span className="font-normal text-charcoal whitespace-pre-line">{donorMessage}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* पेमेंट व जमा माहिती */}
+        <div>
+          <h5
+            className="text-xs font-bold text-saffron-dark mb-3 border-b border-saffron/20 pb-1.5"
+            style={{ fontFamily: "'Baloo 2', sans-serif" }}
+          >
+            पेमेंट व जमा माहिती (स्क्रीनशॉट)
+          </h5>
+          <div className="bg-white/90 p-3.5 rounded-xl border border-saffron/20 flex flex-wrap items-center justify-between gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 flex-1">
+              <div>
+                <span className="text-charcoal/50 font-semibold block mb-0.5">पेमेंट माध्यम</span>
+                <span className="font-bold text-charcoal">{p.paymentMode || d?.paymentMethod || '-'}</span>
+              </div>
+              <div>
+                <span className="text-charcoal/50 font-semibold block mb-0.5">देणगी रक्कम</span>
+                <span className="font-bold text-saffron-dark font-mono">₹{p.amount || d?.amount || 0}</span>
+              </div>
+              <div>
+                <span className="text-charcoal/50 font-semibold block mb-0.5">ट्रान्झॅक्शन आयडी</span>
+                <span className="font-mono font-bold text-charcoal break-all select-all">
+                  {p.upiTxnId || d?.transactionId || '-'}
+                </span>
+              </div>
+              <div>
+                <span className="text-charcoal/50 font-semibold block mb-0.5">तारीख & स्थिती</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-charcoal">{formatDate(p.paymentDate || d?.paymentDate)}</span>
+                  {getStatusBadge(p.status)}
+                </div>
+              </div>
+              <div>
+                <span className="text-charcoal/50 font-semibold block mb-0.5">स्क्रीनशॉट</span>
+                {p.screenshotUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => setViewScreenshotUrl(imageUrl(p.screenshotUrl))}
+                    className="inline-flex items-center gap-1.5 px-2 py-1 bg-amber-100 hover:bg-amber-200 text-saffron-dark font-bold rounded-lg transition-colors cursor-pointer"
+                  >
+                    {!brokenImages[p.id] && (
+                      <img
+                        src={imageUrl(p.screenshotUrl)}
+                        alt="स्क्रीनशॉट"
+                        onError={() => setBrokenImages((prev) => ({ ...prev, [p.id]: true }))}
+                        className="w-8 h-8 object-cover rounded border border-saffron/30"
+                      />
+                    )}
+                    <span>बघा</span>
+                  </button>
+                ) : (
+                  <span className="text-charcoal/40">नाही</span>
+                )}
+              </div>
+              {p.rejectionReason && (
+                <div className="col-span-2 md:col-span-5">
+                  <span className="text-rose-700 font-semibold block mb-0.5">नाकारण्याचे कारण</span>
+                  <span className="font-normal text-rose-800">{p.rejectionReason}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -1032,7 +1255,18 @@ export const AdminPaymentsPage: React.FC = () => {
                       </div>
                     )}
 
-                    <div className="flex items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {isDonationPayment(p) && (
+                        <button
+                          type="button"
+                          onClick={() => setExpandedDonationId(expandedDonationId === p.id ? null : p.id)}
+                          className="px-3 py-2 bg-blue-50 active:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shrink-0"
+                        >
+                          <Eye size={15} />
+                          अर्ज बघा
+                          {expandedDonationId === p.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        </button>
+                      )}
                       {p.screenshotUrl ? (
                         <button
                           type="button"
@@ -1080,6 +1314,12 @@ export const AdminPaymentsPage: React.FC = () => {
                         </button>
                       )}
                     </div>
+
+                    {expandedDonationId === p.id && isDonationPayment(p) && (
+                      <div className="mt-3 rounded-xl overflow-hidden border border-amber-200/60">
+                        {renderDonorDetails(p)}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1104,95 +1344,117 @@ export const AdminPaymentsPage: React.FC = () => {
                   </thead>
                   <tbody className="divide-y divide-amber-100/80">
                     {filteredPayments.map((p, index) => (
-                      <tr key={p.id} className="hover:bg-cream/30 transition-colors font-medium text-charcoal">
+                      <React.Fragment key={p.id}>
+                        <tr className="hover:bg-cream/30 transition-colors font-medium text-charcoal">
 
-                        {/* Marathi S.No */}
-                        <td className="px-2.5 py-3 font-bold text-center text-charcoal/70">{convertDigitsToMarathi(index + 1)}</td>
+                          {/* Marathi S.No */}
+                          <td className="px-2.5 py-3 font-bold text-center text-charcoal/70">{convertDigitsToMarathi(index + 1)}</td>
 
-                        {/* Name */}
-                        <td className="px-2.5 py-3 font-normal text-charcoal whitespace-nowrap">{p.memberName || 'सदस्य #' + p.memberId}</td>
+                          {/* Name */}
+                          <td className="px-2.5 py-3 font-normal text-charcoal whitespace-nowrap">{p.memberName || 'सदस्य #' + p.memberId}</td>
 
-                        {/* Mobile */}
-                        <td className="px-2.5 py-3 whitespace-nowrap">{p.memberMobile || '-'}</td>
+                          {/* Mobile */}
+                          <td className="px-2.5 py-3 whitespace-nowrap">{p.memberMobile || '-'}</td>
 
-                        {/* Type Badge */}
-                        <td className="px-2.5 py-3">{getMembershipTypeBadge(p)}</td>
+                          {/* Type Badge */}
+                          <td className="px-2.5 py-3">{getMembershipTypeBadge(p)}</td>
 
-                        {/* Amount */}
-                        <td className="px-2.5 py-3 font-bold font-mono text-saffron-dark whitespace-nowrap">₹{p.amount}</td>
+                          {/* Amount */}
+                          <td className="px-2.5 py-3 font-bold font-mono text-saffron-dark whitespace-nowrap">₹{p.amount}</td>
 
-                        {/* Date */}
-                        <td className="px-2.5 py-3 whitespace-nowrap">{formatDate(p.paymentDate)}</td>
+                          {/* Date */}
+                          <td className="px-2.5 py-3 whitespace-nowrap">{formatDate(p.paymentDate)}</td>
 
-                        {/* Mode */}
-                        <td className="px-2.5 py-3 font-bold text-charcoal/80 whitespace-nowrap">{p.paymentMode || '-'}</td>
+                          {/* Mode */}
+                          <td className="px-2.5 py-3 font-bold text-charcoal/80 whitespace-nowrap">{p.paymentMode || '-'}</td>
 
-                        {/* Txn ID */}
-                        <td className="px-2.5 py-3 font-mono text-[11px] max-w-[155px] break-all select-all">{p.upiTxnId || '-'}</td>
+                          {/* Txn ID */}
+                          <td className="px-2.5 py-3 font-mono text-[11px] max-w-[155px] break-all select-all">{p.upiTxnId || '-'}</td>
 
-                        {/* Status Badge */}
-                        <td className="px-2.5 py-3 whitespace-nowrap">{getStatusBadge(p.status)}</td>
+                          {/* Status Badge */}
+                          <td className="px-2.5 py-3 whitespace-nowrap">{getStatusBadge(p.status)}</td>
 
-                        {/* Screenshot */}
-                        <td className="px-2.5 py-3 text-center">
-                          {p.screenshotUrl ? (
-                            <button
-                              type="button"
-                              onClick={() => setViewScreenshotUrl(imageUrl(p.screenshotUrl))}
-                              className="group relative inline-flex items-center justify-center rounded-lg overflow-hidden border border-saffron/30 hover:border-saffron shadow-xs bg-cream/30 cursor-pointer transition-all"
-                              title="स्क्रीनशॉट बघा"
-                            >
-                              {!brokenImages[p.id] ? (
-                                <img
-                                  src={imageUrl(p.screenshotUrl)}
-                                  alt="पेमेंट स्क्रीनशॉट"
-                                  onError={() => setBrokenImages((prev) => ({ ...prev, [p.id]: true }))}
-                                  className="w-12 h-12 object-cover group-hover:scale-105 transition-transform"
-                                />
-                              ) : (
-                                <span className="px-2.5 py-1.5 bg-blue-50 text-blue-700 text-[10px] font-bold inline-flex items-center gap-1">
+                          {/* Screenshot */}
+                          <td className="px-2.5 py-3 text-center">
+                            {p.screenshotUrl ? (
+                              <button
+                                type="button"
+                                onClick={() => setViewScreenshotUrl(imageUrl(p.screenshotUrl))}
+                                className="group relative inline-flex items-center justify-center rounded-lg overflow-hidden border border-saffron/30 hover:border-saffron shadow-xs bg-cream/30 cursor-pointer transition-all"
+                                title="स्क्रीनशॉट बघा"
+                              >
+                                {!brokenImages[p.id] ? (
+                                  <img
+                                    src={imageUrl(p.screenshotUrl)}
+                                    alt="पेमेंट स्क्रीनशॉट"
+                                    onError={() => setBrokenImages((prev) => ({ ...prev, [p.id]: true }))}
+                                    className="w-12 h-12 object-cover group-hover:scale-105 transition-transform"
+                                  />
+                                ) : (
+                                  <span className="px-2.5 py-1.5 bg-blue-50 text-blue-700 text-[10px] font-bold inline-flex items-center gap-1">
+                                    <Eye size={12} />
+                                    बघा
+                                  </span>
+                                )}
+                              </button>
+                            ) : (
+                              <span className="text-[10px] text-charcoal/40 font-semibold">-</span>
+                            )}
+                          </td>
+
+                          {/* Actions */}
+                          <td className="px-2.5 py-3">
+                            <div className="flex items-center gap-1.5">
+                              {isDonationPayment(p) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedDonationId(expandedDonationId === p.id ? null : p.id)}
+                                  className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+                                  title="अर्ज बघा"
+                                >
                                   <Eye size={12} />
-                                  बघा
-                                </span>
+                                  अर्ज बघा
+                                  {expandedDonationId === p.id ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
+                                </button>
                               )}
-                            </button>
-                          ) : (
-                            <span className="text-[10px] text-charcoal/40 font-semibold">-</span>
-                          )}
-                        </td>
+                              {p.status !== 'पडताळलेले' && (
+                                <button
+                                  onClick={() => handleVerifyPayment(p.id)}
+                                  disabled={actionLoadingId === p.id}
+                                  className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 transition-colors shadow-sm whitespace-nowrap"
+                                  title="पडताळणी करा"
+                                >
+                                  {actionLoadingId === p.id ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                                  पडताळणी करा
+                                </button>
+                              )}
+                              {p.status !== 'नाकारलेले' && (
+                                <button
+                                  onClick={() => {
+                                    setRejectModalPaymentId(p.id);
+                                    setRejectionReason('');
+                                  }}
+                                  disabled={actionLoadingId === p.id}
+                                  className="px-2.5 py-1.5 bg-rose-500 hover:bg-rose-600 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 transition-colors shadow-sm whitespace-nowrap"
+                                  title="नाकारा"
+                                >
+                                  <XCircle size={12} />
+                                  नाकारा
+                                </button>
+                              )}
+                            </div>
+                          </td>
 
-                        {/* Actions */}
-                        <td className="px-2.5 py-3">
-                          <div className="flex items-center gap-1.5">
-                            {p.status !== 'पडताळलेले' && (
-                              <button
-                                onClick={() => handleVerifyPayment(p.id)}
-                                disabled={actionLoadingId === p.id}
-                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 transition-colors shadow-sm whitespace-nowrap"
-                                title="पडताळणी करा"
-                              >
-                                {actionLoadingId === p.id ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
-                                पडताळणी करा
-                              </button>
-                            )}
-                            {p.status !== 'नाकारलेले' && (
-                              <button
-                                onClick={() => {
-                                  setRejectModalPaymentId(p.id);
-                                  setRejectionReason('');
-                                }}
-                                disabled={actionLoadingId === p.id}
-                                className="px-2.5 py-1.5 bg-rose-500 hover:bg-rose-600 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 transition-colors shadow-sm whitespace-nowrap"
-                                title="नाकारा"
-                              >
-                                <XCircle size={12} />
-                                नाकारा
-                              </button>
-                            )}
-                          </div>
-                        </td>
+                        </tr>
 
-                      </tr>
+                        {expandedDonationId === p.id && isDonationPayment(p) && (
+                          <tr>
+                            <td colSpan={11} className="p-0">
+                              {renderDonorDetails(p)}
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     ))}
                   </tbody>
                 </table>
