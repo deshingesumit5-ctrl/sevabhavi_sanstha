@@ -440,12 +440,7 @@ export const validateShibirForm = (
     }
   }
 
-  // Step 4: फोटो
-  if (!step || step === 4) {
-    if (!formData.passportPhotoUploaded) {
-      setFieldError('passportPhotoUploaded', 'पासपोर्ट साईज फोटो अपलोड करणे आवश्यक आहे', 4);
-    }
-  }
+  // Step 4: फोटो (ऐच्छिक)
 
   // Step 5: पुष्टीकरण (Declaration)
   if (!step || step === 5) {
