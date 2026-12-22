@@ -2,7 +2,6 @@ package com.SevabhaviSanstha.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
-import org.hibernate.annotations.Nationalized;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -20,8 +19,7 @@ public class DonationRegistration {
     private String receiptNumber;
 
     // Step 1: वैयक्तिक माहिती
-    @Nationalized
-    @Column(name = "full_name", nullable = false, length = 255, columnDefinition = "NVARCHAR(255)")
+    @Column(name = "full_name", nullable = false, length = 255)
     private String fullName;
 
     @Column(name = "mobile", nullable = false, length = 20)
@@ -33,16 +31,13 @@ public class DonationRegistration {
     @Column(name = "birth_date")
     private LocalDate birthDate;
 
-    @Nationalized
-    @Column(name = "gender", length = 20, columnDefinition = "NVARCHAR(20)")
+    @Column(name = "gender", length = 20)
     private String gender;
 
-    @Nationalized
-    @Column(name = "address", nullable = false, length = 500, columnDefinition = "NVARCHAR(500)")
+    @Column(name = "address", nullable = false, length = 500)
     private String address;
 
-    @Nationalized
-    @Column(name = "city", nullable = false, length = 100, columnDefinition = "NVARCHAR(100)")
+    @Column(name = "city", nullable = false, length = 100)
     private String city;
 
     @ManyToOne(fetch = FetchType.EAGER)
@@ -75,15 +70,13 @@ public class DonationRegistration {
     @Column(name = "in_memory_of_toggle")
     private Boolean inMemoryOfToggle = false;
 
-    @Nationalized
-    @Column(name = "in_memory_of_name", length = 255, columnDefinition = "NVARCHAR(255)")
+    @Column(name = "in_memory_of_name", length = 255)
     private String inMemoryOfName;
 
     @Column(name = "is_anonymous")
     private Boolean isAnonymous = false;
 
-    @Nationalized
-    @Column(name = "message", length = 1000, columnDefinition = "NVARCHAR(1000)")
+    @Column(name = "message", length = 1000)
     private String message;
 
     // Step 3: देणगी रक्कम

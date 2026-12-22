@@ -2,7 +2,6 @@ package com.SevabhaviSanstha.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
-import org.hibernate.annotations.Nationalized;
 
 @Entity
 @Table(name = "cities")
@@ -16,11 +15,9 @@ public class City {
     @JoinColumn(name = "district_id", nullable = false)
     private District district;
 
-    @Nationalized
-    @Column(name = "name_en", nullable = false, length = 100, columnDefinition = "NVARCHAR(100)")
+    @Column(name = "name_en", nullable = false, length = 100)
     private String nameEn;
 
-    @Nationalized
-    @Column(name = "name_mr", nullable = false, length = 100, columnDefinition = "NVARCHAR(100)")
+    @Column(name = "name_mr", nullable = false, length = 100)
     private String nameMr;
 }

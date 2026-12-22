@@ -2,7 +2,6 @@ package com.SevabhaviSanstha.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
-import org.hibernate.annotations.Nationalized;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -23,7 +22,7 @@ public class MarriageRegistration {
     @Column(name = "birth_date", nullable = false)
     private LocalDate birthDate;
 
-    @Column(name = "height", nullable = false, columnDefinition = "NVARCHAR(50)")
+    @Column(name = "height", nullable = false, length = 50)
     private String height;
 
     @Column(name = "blood_group", nullable = false, length = 10)
@@ -55,8 +54,7 @@ public class MarriageRegistration {
     @JoinColumn(name = "taluka_id")
     private Taluka taluka;
 
-    @Nationalized
-    @Column(name = "taluka_name", length = 150, columnDefinition = "NVARCHAR(150)")
+    @Column(name = "taluka_name", length = 150)
     private String talukaName;
 
     @ManyToOne(fetch = FetchType.EAGER)

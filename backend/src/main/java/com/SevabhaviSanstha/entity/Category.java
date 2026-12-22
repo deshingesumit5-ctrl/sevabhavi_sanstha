@@ -2,7 +2,6 @@ package com.SevabhaviSanstha.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
-import org.hibernate.annotations.Nationalized;
 import java.time.LocalDateTime;
 
 @Entity
@@ -14,18 +13,16 @@ public class Category {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "category_key", unique = true, nullable = false, columnDefinition = "NVARCHAR(100)")
+    @Column(name = "category_key", unique = true, nullable = false, length = 100)
     private String categoryKey;
 
-    @Nationalized
-    @Column(name = "title", nullable = false, columnDefinition = "NVARCHAR(255)")
+    @Column(name = "title", nullable = false, length = 255)
     private String title;
 
-    @Nationalized
-    @Column(name = "description", columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "description", columnDefinition = "LONGTEXT")
     private String description;
 
-    @Column(name = "image_url", columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "image_url", columnDefinition = "LONGTEXT")
     private String imageUrl;
 
     @Column(name = "display_order")

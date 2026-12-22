@@ -1182,8 +1182,8 @@ export const ShibirRegistrationPage: React.FC = () => {
                   ) : (
                     <label className="cursor-pointer block space-y-2">
                       <Upload className="mx-auto text-saffron w-10 h-10" />
-                      <span className="block text-sm font-bold text-saffron-dark">पासपोर्ट साईज फोटो अपलोड करा <span className="text-red-500">*</span></span>
-                      <span className="block text-xs text-charcoal/60">(ID Card आवश्यक असल्यास फोटो अनिवार्य आहे. जास्तीत जास्त ३ MB)</span>
+                      <span className="block text-sm font-bold text-saffron-dark">पासपोर्ट साईज फोटो अपलोड करा (ऐच्छिक)</span>
+                      <span className="block text-xs text-charcoal/60">(फोटो अपलोड करणे ऐच्छिक आहे. जास्तीत जास्त ३ MB)</span>
                       <input type="file" accept="image/*" onChange={handlePassportPhotoChange} className="hidden" />
                     </label>
                   )}

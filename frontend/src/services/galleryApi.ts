@@ -150,12 +150,14 @@ export function imageUrl(path: string): string {
   if (!path) return "";
   if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:")) return path;
   const normalized = path.startsWith('/') ? path : `/${path}`;
+  const envServer = (import.meta as any).env?.VITE_SERVER_URL;
+  if (envServer) {
+    return `${String(envServer).replace(/\/+$/, '')}${normalized}`;
+  }
   const host = typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : 'localhost';
   const port = typeof window !== 'undefined' && window.location ? window.location.port : '';
   if ((host === 'localhost' || host === '127.0.0.1') && port !== '5173') {
-    const envServer = (import.meta as any).env?.VITE_SERVER_URL;
-    const serverBase = envServer || 'http://localhost:8080';
-    return `${serverBase}${normalized}`;
+    return `http://localhost:8080${normalized}`;
   }
   return normalized;
 }

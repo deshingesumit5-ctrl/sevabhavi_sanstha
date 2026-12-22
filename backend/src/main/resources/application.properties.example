@@ -1,0 +1,35 @@
+spring.application.name=SevabhaviSanstha
+server.port=${SERVER_PORT:8080}
+
+# Public Website URL & CORS
+app.public-url=${APP_PUBLIC_URL:https://dmsevabhavi.com}
+app.cors.allowed-origins=${CORS_ALLOWED_ORIGINS:https://dmsevabhavi.com,https://www.dmsevabhavi.com,http://dmsevabhavi.com,http://www.dmsevabhavi.com}
+
+# MySQL Database Configuration (copy to config/application.properties or pass via environment variables)
+spring.datasource.url=${DB_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:dmse_sevabhavi}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8}
+spring.datasource.username=
+spring.datasource.password=
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+# JPA / Hibernate Configuration
+spring.jpa.hibernate.ddl-auto=${JPA_DDL_AUTO:update}
+spring.jpa.show-sql=false
+spring.jpa.open-in-view=true
+
+# Hikari Connection Pool Settings
+spring.datasource.hikari.maximum-pool-size=20
+spring.datasource.hikari.minimum-idle=5
+spring.datasource.hikari.idle-timeout=300000
+spring.datasource.hikari.connection-timeout=20000
+
+# JWT Secret & Expiration (set a strong random 64+ character JWT_SECRET in production)
+jwt.secret=${JWT_SECRET:CHANGE_ME_TO_A_STRONG_64_PLUS_CHAR_SECRET_KEY}
+jwt.expiration=${JWT_EXPIRATION:86400000}
+
+# File Upload / Request Size Configuration
+app.upload.dir=${APP_UPLOAD_DIR:uploads/gallery}
+app.upload.marriage.dir=${APP_UPLOAD_MARRIAGE_DIR:uploads/marriage}
+spring.servlet.multipart.max-file-size=15MB
+spring.servlet.multipart.max-request-size=25MB
+server.tomcat.max-http-form-post-size=25MB
+server.tomcat.max-swallow-size=25MB

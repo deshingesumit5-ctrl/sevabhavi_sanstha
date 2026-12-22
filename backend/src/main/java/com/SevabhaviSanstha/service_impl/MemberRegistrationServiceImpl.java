@@ -45,6 +45,14 @@ public class MemberRegistrationServiceImpl implements MemberRegistrationService 
                 throw new IllegalArgumentException("कायमचा पत्ता फक्त रत्नागिरी जिल्ह्यापुरता मर्यादित आहे.");
             }
         }
+        if (registration.getPermanentTaluka() != null && !registration.getPermanentTaluka().isBlank()) {
+            String permTaluka = registration.getPermanentTaluka().trim().toLowerCase();
+            boolean isAllowedTaluka = permTaluka.equals("dapoli") || permTaluka.equals("mandangad")
+                    || permTaluka.contains("दापोली") || permTaluka.contains("मंडणगड");
+            if (!isAllowedTaluka) {
+                throw new IllegalArgumentException("तालुका फक्त दापोली किंवा मंडणगड असणे आवश्यक आहे.");
+            }
+        }
         if (registration.getCurrentDistrict() != null && !registration.getCurrentDistrict().isBlank()) {
             String currDist = registration.getCurrentDistrict().toLowerCase();
             if (!currDist.contains("pune") && !currDist.contains("पुणे")) {

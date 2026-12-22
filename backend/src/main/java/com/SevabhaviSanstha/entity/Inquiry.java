@@ -2,7 +2,6 @@ package com.SevabhaviSanstha.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
-import org.hibernate.annotations.Nationalized;
 import java.time.LocalDateTime;
 
 @Entity
@@ -13,24 +12,19 @@ public class Inquiry {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Nationalized
-    @Column(name = "name", nullable = false, columnDefinition = "NVARCHAR(255)")
+    @Column(name = "name", nullable = false, length = 255)
     private String name;
 
-    @Nationalized
-    @Column(name = "mobile", nullable = false, columnDefinition = "NVARCHAR(20)")
+    @Column(name = "mobile", nullable = false, length = 20)
     private String mobile;
 
-    @Nationalized
-    @Column(name = "email", columnDefinition = "NVARCHAR(100)")
+    @Column(name = "email", length = 100)
     private String email;
 
-    @Nationalized
-    @Column(name = "message", nullable = false, columnDefinition = "NVARCHAR(2000)")
+    @Column(name = "message", nullable = false, length = 2000)
     private String message;
 
-    @Nationalized
-    @Column(name = "status", columnDefinition = "NVARCHAR(50)")
+    @Column(name = "status", length = 50)
     private String status = "NEW";
 
     @Column(name = "created_at")

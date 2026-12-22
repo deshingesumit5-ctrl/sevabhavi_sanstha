@@ -10,6 +10,6 @@ import java.util.List;
 
 @Repository
 public interface AreaRepository extends JpaRepository<Area, Integer> {
-    @Query("SELECT a FROM Area a WHERE a.taluka.id = :talukaId AND (a.isActive IS NULL OR a.isActive = true) ORDER BY a.nameMr ASC")
+    @Query("SELECT a FROM Area a WHERE a.taluka.id = :talukaId AND (a.isActive IS NULL OR a.isActive = true) ORDER BY COALESCE(a.sortOrder, 999999) ASC, a.id ASC")
     List<Area> findActiveByTalukaId(@Param("talukaId") Integer talukaId);
 }

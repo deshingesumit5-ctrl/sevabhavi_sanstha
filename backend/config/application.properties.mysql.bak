@@ -1,0 +1,24 @@
+# Private external runtime override (gitignored, not packaged into the JAR)
+# Spring Boot automatically reads ./config/application.properties from the working directory.
+# Environment variables (DB_HOST, DB_PORT, DB_NAME, DB_USERNAME, DB_PASSWORD, JWT_SECRET) override these values.
+
+server.port=${SERVER_PORT:8080}
+
+# Public Website URL & CORS
+app.public-url=${APP_PUBLIC_URL:https://dmsevabhavi.com}
+app.cors.allowed-origins=${CORS_ALLOWED_ORIGINS:https://dmsevabhavi.com,https://www.dmsevabhavi.com,http://dmsevabhavi.com,http://www.dmsevabhavi.com}
+
+# MySQL Database Configuration (DB_HOST remains configurable)
+spring.datasource.url=${DB_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:dmse_sevabhavi}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8}
+spring.datasource.username=${DB_USERNAME:dmse_sevabhavi}
+spring.datasource.password=${DB_PASSWORD:j0A0CmA+xOEA#KGx}
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+# JPA / Hibernate Configuration
+spring.jpa.hibernate.ddl-auto=${JPA_DDL_AUTO:update}
+spring.jpa.show-sql=false
+spring.jpa.open-in-view=true
+
+# JWT Secret (override JWT_SECRET in production)
+jwt.secret=${JWT_SECRET:LocalDevOnlyChangeThisSecretKey1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOP12345}
+jwt.expiration=${JWT_EXPIRATION:86400000}

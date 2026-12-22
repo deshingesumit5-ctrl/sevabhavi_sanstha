@@ -11,19 +11,19 @@ public class GalleryImage {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(columnDefinition = "NVARCHAR(255)")
+    @Column(length = 255)
     private String title;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(columnDefinition = "LONGTEXT")
     private String description;
 
-    @Column(name = "image_url", nullable = false, columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "image_url", nullable = false, columnDefinition = "LONGTEXT")
     private String imageUrl;
 
-    @Column(nullable = false, columnDefinition = "NVARCHAR(50)")
+    @Column(nullable = false, length = 50)
     private String category;
 
-    @Column(name = "section_key", columnDefinition = "NVARCHAR(100)")
+    @Column(name = "section_key", length = 100)
     private String sectionKey;
 
     @Column(name = "display_order")
@@ -32,7 +32,7 @@ public class GalleryImage {
     @Column(name = "is_active")
     private Boolean isActive = true;
 
-    @Column(name = "uploaded_by", columnDefinition = "NVARCHAR(100)")
+    @Column(name = "uploaded_by", length = 100)
     private String uploadedBy;
 
     @Column(name = "created_at", updatable = false)

@@ -26,7 +26,7 @@ export const MemberRegistrationPage: React.FC = () => {
   const [states, setStates] = useState<State[]>([]);
   const [, setDistricts] = useState<District[]>([]);
   const [talukas, setTalukas] = useState<Taluka[]>([]);
-  const [, setAreas] = useState<Area[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
   const [genders, setGenders] = useState<Gender[]>([]);
   const [bloodGroups, setBloodGroups] = useState<BloodGroup[]>([]);
   const [maritalStatuses, setMaritalStatuses] = useState<MaritalStatus[]>([]);
@@ -1473,7 +1473,9 @@ export const MemberRegistrationPage: React.FC = () => {
               const selectedRatnagiriTaluka = ratnagiriData?.talukas?.find(
                 t => (t.id ? String(t.id) : t.nameEn) === formData.permanentTalukaId || t.nameMr === formData.permanentTalukaId || t.nameMr === formData.permanentTaluka
               );
-              const talukaVillages = selectedRatnagiriTaluka?.villages || [];
+              const talukaVillages = areas.length > 0
+                ? areas.map(a => ({ nameMr: a.nameMr, nameEn: a.nameEn, pincode: '' }))
+                : (selectedRatnagiriTaluka?.villages || []);
               const talukaPincodes = selectedRatnagiriTaluka?.pincodes || ratnagiriData?.allPincodes || [];
 
               return (
@@ -1543,11 +1545,17 @@ export const MemberRegistrationPage: React.FC = () => {
                           }`}
                       >
                         <option value="">तालुका निवडा</option>
-                        {(ratnagiriData?.talukas || []).map((t) => {
+                        {(ratnagiriData?.talukas || [])
+                          .filter((t) => {
+                            const nameEn = (t.nameEn || '').toLowerCase();
+                            const nameMr = t.nameMr || '';
+                            return nameEn === 'dapoli' || nameEn === 'mandangad' || nameMr === 'दापोली' || nameMr === 'मंडणगड';
+                          })
+                          .map((t) => {
                           const optVal = t.id ? String(t.id) : t.nameEn;
                           return (
                             <option key={optVal} value={optVal}>
-                              {t.nameMr} ({t.nameEn})
+                              {t.nameMr}
                             </option>
                           );
                         })}
@@ -1578,8 +1586,8 @@ export const MemberRegistrationPage: React.FC = () => {
                       >
                         <option value="">गाव / शहर निवडा</option>
                         {talukaVillages.map((v) => (
-                          <option key={v.nameEn} value={v.nameMr}>
-                            {v.nameMr} ({v.nameEn})
+                          <option key={v.nameMr} value={v.nameMr}>
+                            {v.nameMr}
                           </option>
                         ))}
                       </select>

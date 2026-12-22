@@ -196,7 +196,7 @@ export const ContactPage: React.FC = () => {
                   <div>
                     <h4 className="font-bold text-charcoal/90" style={{ fontFamily: "'Baloo 2', sans-serif" }}>पुणे कार्यालय पत्ता:</h4>
                     <p className="text-charcoal/70 mt-0.5 leading-relaxed">
-                      आकुर्डी, पुणे
+                      दापोली मंडणगड सेवा भावी संस्था, पुणे सप्तशृंगी गृहरचना एच 104 जी ब्लॉक एम आय डी सी एफ 5 पुणे 411019
                     </p>
                   </div>
                 </li>

@@ -2,7 +2,6 @@ package com.SevabhaviSanstha.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
-import org.hibernate.annotations.Nationalized;
 import java.time.LocalDateTime;
 
 @Entity
@@ -13,19 +12,16 @@ public class News {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Nationalized
-    @Column(name = "title", nullable = false, columnDefinition = "NVARCHAR(255)")
+    @Column(name = "title", nullable = false, length = 255)
     private String title;
 
-    @Nationalized
-    @Column(name = "content", nullable = false, columnDefinition = "NVARCHAR(2000)")
+    @Column(name = "content", nullable = false, length = 2000)
     private String content;
 
-    @Nationalized
-    @Column(name = "category", columnDefinition = "NVARCHAR(100)")
+    @Column(name = "category", length = 100)
     private String category = "General";
 
-    @Column(name = "status", columnDefinition = "NVARCHAR(50)")
+    @Column(name = "status", length = 50)
     private String status = "PUBLISHED";
 
     @Column(name = "created_at")
