@@ -4,11 +4,11 @@ import StepIndicator from '../../components/StepIndicator';
 import ConfirmModal, { type ConfirmState } from '../../components/ConfirmModal';
 import RegistrationSuccessModal from '../../components/RegistrationSuccessModal';
 import DatePickerDropdown from '../../components/DatePickerDropdown';
-import { ArrowLeft, ArrowRight, CheckCircle2, FileText, Crown, RefreshCw, QrCode, Upload, Loader2, Plus, Pencil, Trash2, Lock, CreditCard, X, Smartphone, Calendar, Download, Eye, Printer, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, FileText, Crown, RefreshCw, QrCode, Upload, Loader2, Plus, Pencil, Trash2, Lock, CreditCard, X, Smartphone, Calendar, Download, Eye, Printer, RotateCcw, Copy, Check } from 'lucide-react';
 import { api, BASE_URL, type State, type District, type Taluka, type Area, type Gender, type MaritalStatus, type BloodGroup, type PaymentSettingResponse, type RatnagiriLookupResponse, type PuneSuburbItem } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { uploadImage, deleteImage, fetchByCategory, imageUrl, type GalleryImage } from '../../services/galleryApi';
-import { buildUpiLink } from '../../utils/upi';
+import { buildUpiLink, isMobileDevice } from '../../utils/upi';
 import { QRCodeSVG } from 'qrcode.react';
 import { saveDraft, loadDraft, clearDraft } from '../../utils/formPersistence';
 import { validateMemberForm, type MemberFormErrors } from '../../utils/validations';
@@ -913,11 +913,59 @@ export const MemberRegistrationPage: React.FC = () => {
   const selectedBloodLabel = bloodGroups.find(b => b.code === formData.bloodGroup)?.labelMr || formData.bloodGroup;
   const selectedMaritalLabel = maritalStatuses.find(m => m.code === formData.maritalStatus)?.labelMr || formData.maritalStatus;
 
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    setIsMobile(isMobileDevice());
+  }, []);
+
   // Live UPI deep link variables
   const currentPlanAmount = formData.memberType === 'lifetime' ? lifetimePlanAmount : annualPlanAmount;
   const upiIdVal = paymentQrSettings?.upiId || 'dapolimadangad@upi';
   const payeeNameVal = paymentQrSettings?.payeeName || 'दापोली मडणगड सेवाभावी संस्था, पुणे';
-  const liveUpiLink = buildUpiLink(upiIdVal, payeeNameVal, currentPlanAmount, 'Sadasya Nondani');
+  const liveUpiLink = buildUpiLink(upiIdVal, payeeNameVal, undefined, 'Sadasya Nondani');
+
+  const handleCopyUpiId = async () => {
+    try {
+      await navigator.clipboard.writeText(upiIdVal);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {
+      // Fallback ignored
+    }
+  };
+
+  const handleDownloadQr = () => {
+    const fileName = 'Sevabhavi_Sanstha_Payment_QR.png';
+    const svgEl = document.getElementById('member-payment-qr-download-svg');
+    if (!svgEl) return;
+    const svgData = new XMLSerializer().serializeToString(svgEl);
+    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      const size = 600;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, 0, 0, size, size);
+        const pngUrl = canvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.href = pngUrl;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  };
 
   return (
     <div className="flex flex-col w-full">
@@ -1869,32 +1917,69 @@ export const MemberRegistrationPage: React.FC = () => {
                       />
                     ) : (
                       <div className="p-2 bg-white rounded-xl shadow-inner border border-charcoal/10 flex flex-col items-center justify-center">
-                        <QRCodeSVG value={liveUpiLink} size={180} includeMargin={true} />
+                        <QRCodeSVG id="member-payment-qr-svg" value={liveUpiLink} size={180} includeMargin={true} />
                       </div>
                     )}
+                    <div className="hidden" aria-hidden="true">
+                      <QRCodeSVG id="member-payment-qr-download-svg" value={liveUpiLink} size={600} includeMargin={true} />
+                    </div>
                   </div>
 
-                  {/* UPI Details & Clickable "येथे क्लिक करून UPI ने पैसे भरा" Deep Link */}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={handleDownloadQr}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2 bg-saffron/10 hover:bg-saffron/20 text-saffron border border-saffron/30 font-bold text-xs rounded-full shadow-xs transition-colors cursor-pointer"
+                    >
+                      <Download size={15} />
+                      <span>QR कोड डाउनलोड करा (गॅलरीमध्ये सेव्ह करा)</span>
+                    </button>
+                  </div>
+
+                  {/* Bank / Payee Name, UPI ID & QR Instructions */}
                   <div className="space-y-3 pt-2 flex flex-col items-center">
-                    <p className="text-xs font-bold text-charcoal/90">
-                      संस्थेचा UPI आयडी: <span className="font-mono text-saffron selection:bg-amber-100">{upiIdVal}</span>
-                    </p>
                     {payeeNameVal && (
-                      <p className="text-[11px] text-charcoal/60 font-semibold">
-                        पेई नाव: {payeeNameVal}
+                      <p className="text-xs font-bold text-charcoal/90">
+                        बँक / संस्थेचे नाव: <span className="text-saffron">{payeeNameVal}</span>
                       </p>
                     )}
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <p className="text-xs font-bold text-charcoal/90">
+                        संस्थेचा UPI आयडी: <span className="font-mono text-saffron selection:bg-amber-100">{upiIdVal}</span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleCopyUpiId}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-saffron/30 bg-amber-50/70 hover:bg-amber-100 text-saffron font-bold text-[11px] transition-colors cursor-pointer"
+                        title="UPI आयडी कॉपी करा"
+                      >
+                        {copiedUpi ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                        <span className={copiedUpi ? 'text-emerald-700' : ''}>
+                          {copiedUpi ? 'कॉपी झाले!' : 'कॉपी करा'}
+                        </span>
+                      </button>
+                    </div>
 
-                    {/* Clickable Live UPI Link/Button */}
-                    <a
-                      href={liveUpiLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="upi-pay-link inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-extrabold text-xs md:text-sm rounded-full shadow-md hover:shadow-lg transition-all duration-300 transform active:scale-95 cursor-pointer"
-                    >
-                      <Smartphone size={16} />
-                      <span>येथे क्लिक करून UPI ने पैसे भरा</span>
-                    </a>
+                    {isMobile ? (
+                      <div className="flex flex-col items-center gap-2">
+                        <a
+                          href={liveUpiLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="upi-pay-link inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-extrabold text-xs md:text-sm rounded-full shadow-md hover:shadow-lg transition-all duration-300 transform active:scale-95 cursor-pointer"
+                        >
+                          <Smartphone size={16} />
+                          <span>Pay by GPay / UPI (येथे क्लिक करून पैसे भरा)</span>
+                        </a>
+                        <p className="text-[11px] text-charcoal/60 text-center max-w-xs">
+                          जर UPI ॲप थेट पेमेंटला परवानगी देत नसेल, तर वरील QR कोड स्कॅन करा किंवा UPI आयडी कॉपी करा.
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-charcoal/75 bg-amber-50/80 border border-saffron/20 rounded-xl px-4 py-2.5 max-w-md text-center font-medium">
+                        कृपया तुमच्या मोबाईलवरील कोणत्याही UPI ॲपद्वारे (GPay, PhonePe, Paytm) वरील QR कोड स्कॅन करा किंवा वरील बँक/संस्थेचे नाव व UPI आयडी वापरून पेमेंट पूर्ण करा आणि खाली स्क्रीनशॉट अपलोड करा.
+                      </p>
+                    )}
                   </div>
                 </div>
 

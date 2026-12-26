@@ -30,6 +30,8 @@ import {
   HeartPulse,
   ShieldAlert,
   MoreHorizontal,
+  Copy,
+  Check,
 } from 'lucide-react';
 import generalImg from '../../assets/donation_photos/general.jpg';
 import educationImg from '../../assets/donation_photos/education.jpg';
@@ -52,7 +54,7 @@ import { useAuth } from '../../context/AuthContext';
 import { uploadImage, deleteImage, fetchByCategory, imageUrl, type GalleryImage } from '../../services/galleryApi';
 import { validateDonationForm, type DonationFormErrors } from '../../utils/validations';
 import { saveDraft, loadDraft, clearDraft, dataUrlToFile } from '../../utils/formPersistence';
-import { buildUpiLink } from '../../utils/upi';
+import { buildUpiLink, isMobileDevice } from '../../utils/upi';
 import { QRCodeSVG } from 'qrcode.react';
 
 const DRAFT_KEY = 'donation_reg_draft';
@@ -742,6 +744,13 @@ export const DonationRegistrationPage: React.FC = () => {
   const selectedTaluka = talukas.find(t => t.id.toString() === formData.talukaId);
   const selectedDonationType = donationTypes.find(t => t.id.toString() === formData.donationTypeId);
 
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    setIsMobile(isMobileDevice());
+  }, []);
+
   // Live UPI link generation
   const currentPlanAmount = Number(formData.amount || 0);
   const upiIdVal = paymentQrSettings?.upiId || 'dapolimadangad@upi';
@@ -752,6 +761,16 @@ export const DonationRegistrationPage: React.FC = () => {
     currentPlanAmount,
     `Donation: ${receiptNumber || 'Sevabhavi'}`
   );
+
+  const handleCopyUpiId = async () => {
+    try {
+      await navigator.clipboard.writeText(upiIdVal);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {
+      // Fallback ignored
+    }
+  };
 
   // Admin QR Handlers
   const openAdminQrModal = () => {
@@ -1521,27 +1540,50 @@ export const DonationRegistrationPage: React.FC = () => {
                       )}
                     </div>
 
-                    {/* UPI Details & Clickable Link */}
+                    {/* Bank / Payee Name, UPI ID & QR Instructions */}
                     <div className="space-y-3 pt-2 flex flex-col items-center">
-                      <p className="text-xs font-bold text-charcoal/90">
-                        संस्थेचा UPI आयडी: <span className="font-mono text-saffron selection:bg-amber-100">{upiIdVal}</span>
-                      </p>
                       {payeeNameVal && (
-                        <p className="text-[11px] text-charcoal/60 font-semibold">
-                          पेई नाव: {payeeNameVal}
+                        <p className="text-xs font-bold text-charcoal/90">
+                          बँक / संस्थेचे नाव: <span className="text-saffron">{payeeNameVal}</span>
                         </p>
                       )}
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <p className="text-xs font-bold text-charcoal/90">
+                          संस्थेचा UPI आयडी: <span className="font-mono text-saffron selection:bg-amber-100">{upiIdVal}</span>
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleCopyUpiId}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-saffron/30 bg-amber-50/70 hover:bg-amber-100 text-saffron font-bold text-[11px] transition-colors cursor-pointer"
+                          title="UPI आयडी कॉपी करा"
+                        >
+                          {copiedUpi ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                          <span className={copiedUpi ? 'text-emerald-700' : ''}>
+                            {copiedUpi ? 'कॉपी झाले!' : 'कॉपी करा'}
+                          </span>
+                        </button>
+                      </div>
 
-                      {/* Clickable UPI Button */}
-                      <a
-                        href={liveUpiLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="upi-pay-link inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-extrabold text-xs md:text-sm rounded-full shadow-md hover:shadow-lg transition-all duration-300 transform active:scale-95 cursor-pointer"
-                      >
-                        <Smartphone size={16} />
-                        <span>येथे क्लिक करून UPI ने पैसे भरा (₹{currentPlanAmount || 0})</span>
-                      </a>
+                      {isMobile ? (
+                        <div className="flex flex-col items-center gap-2">
+                          <a
+                            href={liveUpiLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="upi-pay-link inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-extrabold text-xs md:text-sm rounded-full shadow-md hover:shadow-lg transition-all duration-300 transform active:scale-95 cursor-pointer"
+                          >
+                            <Smartphone size={16} />
+                            <span>Pay by GPay / UPI (₹{currentPlanAmount || 0})</span>
+                          </a>
+                          <p className="text-[11px] text-charcoal/60 text-center max-w-xs">
+                            जर UPI ॲप थेट पेमेंटला परवानगी देत नसेल, तर वरील QR कोड स्कॅन करा किंवा UPI आयडी कॉपी करा.
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-charcoal/75 bg-amber-50/80 border border-saffron/20 rounded-xl px-4 py-2.5 max-w-md text-center font-medium">
+                          कृपया तुमच्या मोबाईलवरील कोणत्याही UPI ॲपद्वारे (GPay, PhonePe, Paytm) वरील QR कोड स्कॅन करा किंवा वरील बँक/संस्थेचे नाव व UPI आयडी वापरून पेमेंट पूर्ण करा आणि खाली स्क्रीनशॉट अपलोड करा.
+                        </p>
+                      )}
                     </div>
                   </div>
 

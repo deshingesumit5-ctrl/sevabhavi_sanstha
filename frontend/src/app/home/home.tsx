@@ -35,6 +35,11 @@ export const HomePage: React.FC = () => {
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
 
+  // Mouse wheel / trackpad scroll state
+  const heroRef = useRef<HTMLDivElement>(null);
+  const lastWheelTime = useRef(0);
+
+
   const [confirmState, setConfirmState] = useState<ConfirmState>({ open: false, message: '', onConfirm: () => { } });
   const closeConfirm = () => setConfirmState(prev => ({ ...prev, open: false }));
   const askConfirm = (message: string, onConfirm: () => void) =>
@@ -118,6 +123,34 @@ export const HomePage: React.FC = () => {
     loadUpdates();
   }, []);
 
+    // --- Carousel scroll handler (left/right only) ---
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el) return;
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return; // keep browser zoom working
+
+      // Shift + mouse wheel also counts as left/right
+      const deltaX = e.shiftKey && e.deltaX === 0 ? e.deltaY : e.deltaX;
+      const deltaY = e.shiftKey ? 0 : e.deltaY;
+
+      // up/down scroll: do nothing, so the page scrolls normally
+      if (Math.abs(deltaX) <= Math.abs(deltaY)) return;
+
+      e.preventDefault();
+
+      const now = Date.now();
+      const sameGesture = now - lastWheelTime.current < 250;
+      lastWheelTime.current = now;
+      if (sameGesture) return; // one scroll = one image
+
+      setActiveHeroSlide(prev => (prev + (deltaX > 0 ? 1 : -1) + 4) % 4);
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
   // --- Carousel touch handlers ---
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -404,16 +437,20 @@ export const HomePage: React.FC = () => {
       {/* 1. Hero Section Carousel */}
       <section className="relative w-full overflow-hidden bg-cream-dark/20 p-2 md:p-4">
         <div
+          ref={heroRef}
           className="relative rounded-card-lg overflow-hidden shadow-soft select-none cursor-grab active:cursor-grabbing"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
+                 onTouchEnd={handleTouchEnd}
+          onMouseDown={(e) => { touchStartX.current = e.clientX; touchEndX.current = null; }}
+          onMouseUp={(e) => { touchEndX.current = e.clientX; handleTouchEnd(); }}
         >
           {bannerImages[activeHeroSlide] ? (
             <>
               <img
                 src={imageUrl(bannerImages[activeHeroSlide].imageUrl)}
-                alt={`मुख्य बॅनर ${activeHeroSlide + 1}`}
+                               alt={`मुख्य बॅनर ${activeHeroSlide + 1}`}
+                draggable={false}
                 className="w-full min-h-[180px] sm:min-h-[300px] object-cover transition-opacity duration-300"
               />
               {isAdmin && (

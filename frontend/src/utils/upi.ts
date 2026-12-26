@@ -1,3 +1,15 @@
+function toAsciiSafe(value: string, fallback: string): string {
+  const cleaned = value.replace(/[^\x20-\x7E]/g, "").replace(/\s+/g, " ").trim();
+  return cleaned || fallback;
+}
+
+export function isMobileDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent
+  );
+}
+
 export function buildUpiLink(
   upiId: string | { upiId?: string; payeeName?: string; amount?: number; note?: string },
   payeeName?: string,
@@ -20,15 +32,21 @@ export function buildUpiLink(
     amtVal = typeof amount === "number" ? amount : Number(amount || 0);
   }
 
-  const formattedAmount = isNaN(amtVal) ? "0.00" : amtVal.toFixed(2);
+  const safeName = toAsciiSafe(name, "Sevabhavi Sanstha");
+  const safeNote = toAsciiSafe(noteVal, "Payment");
 
-  const params = new URLSearchParams({
-    pa: id,
-    pn: name,
-    am: formattedAmount,
+  const paramsObj: Record<string, string> = {
+    pa: id.trim(),
+    pn: safeName,
     cu: "INR",
-    tn: noteVal,
-  });
+    tn: safeNote,
+  };
+
+  if (!isNaN(amtVal) && amtVal > 0) {
+    paramsObj.am = amtVal.toFixed(2);
+  }
+
+  const params = new URLSearchParams(paramsObj);
   return `upi://pay?${params.toString()}`;
 }
 
